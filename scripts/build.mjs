@@ -16,7 +16,6 @@
  * upstream checkout, which `publish` guidance requires of a distributed bundle.
  */
 
-import { build } from "esbuild"
 import { cp, mkdir, readFile, rm, stat, writeFile, copyFile } from "node:fs/promises"
 import { existsSync } from "node:fs"
 import path from "node:path"
@@ -95,6 +94,10 @@ await mkdir(lib, { recursive: true })
 await copyFile(path.join(upstream, "dist", "server.mjs"), path.join(lib, "server.mjs"))
 
 // 2. Compile the console UI against the DSH bridge.
+// `esbuild` is a devDependency, imported here rather than at the top of the
+// file so the standalone path above can exit without it: a clone that only
+// packs the committed artifacts has no `node_modules` installed.
+const { build } = await import("esbuild")
 await build({
   entryPoints: [path.join(upstreamUi, "main.ts")],
   outfile: path.join(dist, "app.js"),
