@@ -100,6 +100,33 @@ npm run verify    # manifest, exports, locales, icon and artifact checks
 
 `scripts/build.mjs` is the only place where upstream sources are read. The build aliases the upstream `src/ui/bridge.js` to `src/client/bridge.ts`, which speaks the plugin's own HTTP bridge instead of the MCP Apps `postMessage` protocol that DSH does not host. Upstream sources are never modified.
 
+### How much of upstream this package changes
+
+Upstream is adopted **as-is**, with exactly one module substituted, and only
+because DSH cannot host what upstream expects:
+
+| Input | Treatment |
+|---|---|
+| `dist/server.mjs` (MCP server) | Copied byte-for-byte to `lib/server.mjs` |
+| `skills/**` | Copied unchanged |
+| `assets/icons/**` | Copied unchanged |
+| `src/ui/**` | Compiled unchanged, **except** `src/ui/bridge.ts` |
+| `src/ui/bridge.ts` | Replaced by `src/client/bridge.ts` at build time — upstream speaks MCP Apps `postMessage`; DSH has no such host, so this package talks to its own same-origin HTTP bridge instead |
+
+Everything else in the console (task flow canvas, session panes, meeting board,
+settings) is upstream code reaching the host through that one swapped module.
+
+### Versioning
+
+This package versions **independently** of upstream `cli-team-console`. Upstream
+changes rarely, so a plugin-side fix must not require an upstream release.
+
+`dist/build.json` keeps the two lines apart: `version` is the vendored server's
+version, which the MCP server reports to the host; `pluginVersion` is the release
+of this package that produced the artifacts. `npm run verify` fails if
+`pluginVersion` drifts from `package.json`, so a version bump must be rebuilt
+before it can be published.
+
 ## Known limitations
 
 - **The panel is a framed document, not a React re-implementation.** The console is ~300 KiB of purpose-built DOM and SVG canvas code; the panel embeds the shipped document and reports its connection state around it. It therefore does not inherit DSH theme tokens inside the frame. The document follows the system light/dark preference and its own appearance settings.

@@ -137,6 +137,22 @@ for (const file of ["lib/server.mjs", "dist/app.html", "dist/app.js", "dist/app.
   check(existsSync(path.join(packageDir, file)), `${file} is missing; run npm run build`)
 }
 
+// `dist/build.json` carries two version lines: the vendored server's own
+// version (the MCP server reports it to the host) and the plugin release that
+// produced the artifacts. This package versions independently of upstream, so
+// a mismatch between the file and package.json means someone bumped one and
+// forgot to rebuild.
+const buildManifestPath = path.join(packageDir, "dist/build.json")
+if (existsSync(buildManifestPath)) {
+  const build = JSON.parse(await readFile(buildManifestPath, "utf8"))
+  check(typeof build.version === "string" && /^\d+\.\d+\.\d+/.test(build.version),
+    "dist/build.json: version must be the vendored server's semver version")
+  check(build.pluginVersion === manifest.version,
+    `dist/build.json: pluginVersion ${build.pluginVersion} does not match package.json ${manifest.version}; run npm run build`)
+  check(typeof build.builtAt === "string" && !Number.isNaN(Date.parse(build.builtAt)),
+    "dist/build.json: builtAt must be an ISO timestamp")
+}
+
 // ── locale documents ────────────────────────────────────────────────────────
 for (const locale of ["en", "zh"]) {
   const file = path.join(packageDir, "locale", `${locale}.json`)

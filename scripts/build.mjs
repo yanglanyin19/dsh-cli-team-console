@@ -57,9 +57,20 @@ const aliasBridge = {
 const ownManifest = JSON.parse(await readFile(path.join(packageDir, "package.json"), "utf8"))
 const upstreamManifestPath = path.join(upstream, "package.json")
 const hasUpstreamManifest = existsSync(upstreamManifestPath)
-const version = hasUpstreamManifest
+
+/**
+ * This package versions independently of the upstream `cli-team-console`
+ * project. Upstream rarely changes, so tying the two numbers together would
+ * force a pointless upstream release for every plugin fix.
+ *
+ * The one place upstream's version still matters is `dist/build.json`: the
+ * vendored MCP server reads `version` from that file and reports it as its own
+ * version, so it must stay the server's version, never this package's.
+ */
+const pluginVersion = ownManifest.version
+const upstreamVersion = hasUpstreamManifest
   ? JSON.parse(await readFile(upstreamManifestPath, "utf8")).version
-  : ownManifest.version
+  : pluginVersion
 
 const ARTIFACTS = [
   path.join(lib, "server.mjs"),
@@ -128,15 +139,23 @@ if (existsSync(skillsSource)) {
 }
 
 // 6. Build manifest read by the MCP server for its reported version.
+// `version` is the vendored server's own version, which the server reports to
+// the host; `pluginVersion` records which release of this package produced the
+// artifacts, so the two version lines stay traceable to each other.
 await writeFile(
   path.join(dist, "build.json"),
-  JSON.stringify({ version, builtAt: new Date().toISOString() }, null, 2),
+  JSON.stringify({
+    version: upstreamVersion,
+    builtAt: new Date().toISOString(),
+    pluginVersion,
+    upstream: { name: "cli-team-console", version: upstreamVersion },
+  }, null, 2),
 )
 
 const appJs = await stat(path.join(dist, "app.js"))
 const appCss = await stat(path.join(dist, "app.css")).catch(() => undefined)
 const server = await stat(path.join(lib, "server.mjs"))
-console.log(`dsh-cli-team-console ${version} built`)
+console.log(`dsh-cli-team-console ${pluginVersion} built (vendored cli-team-console ${upstreamVersion})`)
 console.log(`  dist/app.js      ${(appJs.size / 1024).toFixed(0)} KiB`)
 console.log(`  dist/app.css     ${appCss ? `${(appCss.size / 1024).toFixed(0)} KiB` : "missing"}`)
 console.log(`  lib/server.mjs   ${(server.size / 1024).toFixed(0)} KiB`)
