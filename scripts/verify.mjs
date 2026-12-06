@@ -65,6 +65,31 @@ check(typeof manifest.repository?.url === "string", "package.json: repository.ur
 check(Array.isArray(manifest.dsh?.client?.inject) && manifest.dsh.client.inject.includes("@deepseek-ai/dsh-client-ui-sidebar-right"),
   "package.json: dsh.client.inject must name @deepseek-ai/dsh-client-ui-sidebar-right")
 
+// ── licence ─────────────────────────────────────────────────────────────────
+// The shipped server and UI come from a GPL-3.0-only upstream project, so the
+// package must not claim anything else; a permissive declaration here would
+// misrepresent the bundled code to every consumer.
+check(manifest.license === "GPL-3.0-only", `package.json: license must be GPL-3.0-only (found ${manifest.license})`)
+const licensePath = path.join(packageDir, "LICENSE")
+if (!existsSync(licensePath)) {
+  failures.push("LICENSE is missing")
+} else {
+  const licence = await readFile(licensePath, "utf8")
+  check(licence.includes("GNU GENERAL PUBLIC LICENSE"), "LICENSE: must be the GNU General Public License")
+  check(licence.includes("Version 3"), "LICENSE: must be version 3")
+  check(licence.includes("END OF TERMS AND CONDITIONS"), "LICENSE: GPL text is truncated")
+  check(!/\bMIT License\b/.test(licence), "LICENSE: still contains MIT wording")
+}
+const noticesPath = path.join(packageDir, "THIRD_PARTY_NOTICES.md")
+check(existsSync(noticesPath), "THIRD_PARTY_NOTICES.md is missing")
+if (existsSync(noticesPath)) {
+  const notices = await readFile(noticesPath, "utf8")
+  check(notices.includes("GPL-3.0-only"), "THIRD_PARTY_NOTICES.md: must state the GPL-3.0-only licence")
+  check(notices.includes("Corresponding source"), "THIRD_PARTY_NOTICES.md: must name the corresponding source")
+  check(!/licensed under the MIT Licence, Copyright \(c\) 2026 cli-team-console contributors/.test(notices),
+    "THIRD_PARTY_NOTICES.md: still describes the upstream code as MIT")
+}
+
 // ── exports resolve to real files ───────────────────────────────────────────
 for (const [key, target] of Object.entries(manifest.exports ?? {})) {
   if (key.includes("*")) continue

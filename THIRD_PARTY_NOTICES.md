@@ -1,29 +1,49 @@
 # Third-party notices
 
-## Bundled upstream code
+## Licence of this package
 
-This package is a DeepSeek Harness distribution of the **cli-team-console**
-project. Two shipped artifacts contain that upstream code:
+`dsh-cli-team-console` is licensed **GPL-3.0-only**. See [LICENSE](LICENSE).
+
+Two shipped artifacts contain code from the upstream **cli-team-console**
+project, which is also GPL-3.0-only, so the whole package carries one licence:
 
 | File | Origin | Licence |
 |---|---|---|
-| `lib/server.mjs` | The upstream MCP server, vendored verbatim | MIT |
-| `dist/app.js`, `dist/app.css`, `dist/app.html` | The upstream console UI, compiled against this package's DSH bridge | MIT |
+| `lib/server.mjs` | Verbatim copy of the upstream project's built MCP server | GPL-3.0-only |
+| `dist/app.js`, `dist/app.css`, `dist/app.html` | The upstream console UI, compiled against this package's DSH bridge | GPL-3.0-only |
+| `skills/cli-team/**` | Task skill bundles loaded by that server | GPL-3.0-only |
+| `dist/assets/icons/**` | Original SVG artwork authored for the upstream project | GPL-3.0-only |
 
-The upstream sources live in the parent `cli-team-console` repository and are
-licensed under the MIT Licence, Copyright (c) 2026 cli-team-console
-contributors. `scripts/build.mjs` reads those sources to produce the artifacts
-above; it never modifies them. Bundling them here does not change their licence,
-and this package's own MIT terms apply to the same code.
+Upstream copyright: **Copyright (C) 2026 yanglanyin19**.
 
-## Artwork
+`scripts/build.mjs` reads the upstream sources to produce those artifacts and
+never modifies them. It aliases the upstream `src/ui/bridge.js` to this
+package's `src/client/bridge.ts`, which speaks the plugin's HTTP bridge instead
+of the MCP Apps `postMessage` protocol DeepSeek Harness does not host.
 
-- Provider icons and task-board avatars under `dist/assets/icons/` are original
-  SVG artwork authored for the upstream project and redistributed here under
-  the MIT Licence.
-- `icon.svg` and `docs/preview.svg` are original artwork for this package.
-- No third-party character artwork, product logos, or screenshot pixels are
-  embedded.
+## Corresponding source
+
+GPL-3.0 requires that whoever receives these binaries can obtain the source they
+were built from.
+
+- Repository: <https://github.com/yanglanyin19/cli-team-console>
+- Provenance of the shipped build: recorded in `dist/build.json` (upstream
+  version and build timestamp).
+
+If you redistribute this package, keep that pointer accurate and reachable.
+Republishing the compiled files without offering the corresponding source is a
+licence violation.
+
+## DeepSeek Harness itself
+
+DeepSeek Harness is licensed **MIT** (Copyright (c) 2026 DeepSeek). This package
+ships none of it.
+
+The Host half (`lib/host.js`) depends only on Node.js built-ins. The Client half
+declares Harness package names in `dsh.client.inject`; the running installation
+supplies those shared instances at runtime. MIT is compatible with GPL-3.0, so
+the combination may be distributed — but the combined work is governed by
+GPL-3.0, and this package's own terms are GPL-3.0 to match.
 
 ## Vendor CLIs
 
@@ -34,14 +54,8 @@ invokes whichever of them already exist on the machine, and only when a task is
 dispatched. Names and install commands identify the respective tools; all
 trademarks belong to their owners.
 
-## Build-only dependency
+## Build-only dependencies
 
-`esbuild` (MIT) is a `devDependency`. It compiles the UI at build time and is
-not included in the published package.
-
-## DeepSeek Harness
-
-This package is a third-party plugin for DeepSeek Harness. It ships none of the
-Harness itself. Its Host half depends only on Node.js built-ins; its Client half
-declares Harness package names in `dsh.client.inject` so the running installation
-supplies the shared instances at runtime.
+| Package | Licence | Scope |
+|---|---|---|
+| `esbuild` | MIT | `devDependency`; compiles the UI at build time, not shipped |

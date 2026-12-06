@@ -109,4 +109,24 @@ npm run verify    # manifest, exports, locales, icon and artifact checks
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+**GNU General Public License v3.0 only** (`GPL-3.0-only`). See [LICENSE](LICENSE).
+
+This package redistributes the `cli-team-console` project, which is GPL-3.0-only:
+`lib/server.mjs` is a verbatim copy of its built MCP server and `dist/app.*` is
+its console UI compiled against this package's DSH bridge. Those files are
+therefore GPL-3.0-only too, and this package's own code is released under the
+same terms to keep one licence across the whole work.
+
+Consequences worth knowing before you install it:
+
+- Running it for any purpose is permitted, including in a company.
+- **Distributing** it, or a modified version of it, obliges you to pass on the
+  same freedoms and to make the corresponding source available under GPL-3.0.
+  Embedding it in a closed-source product is not permitted.
+- It links to DeepSeek Harness, which is MIT-licensed. MIT is compatible with
+  GPL-3.0, so the combination is distributable, but the combined work is
+  governed by GPL-3.0.
+
+Corresponding source: [DeepSeekHarness CLI team console](https://github.com/yanglanyin19/cli-team-console).
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the full component
+breakdown and the commit the shipped artifacts were built from.
