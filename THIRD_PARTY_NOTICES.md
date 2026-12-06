@@ -26,13 +26,18 @@ of the MCP Apps `postMessage` protocol DeepSeek Harness does not host.
 GPL-3.0 requires that whoever receives these binaries can obtain the source they
 were built from.
 
-- Repository: <https://github.com/yanglanyin19/cli-team-console>
+- Repository: <https://github.com/yanglanyin19/cli-team-console> (public)
+- Version of the bundled code: **0.12.1**, matching this package's own version.
+  The manifest at
+  <https://github.com/yanglanyin19/cli-team-console/blob/main/package.json>
+  declares `"version": "0.12.1"` and `"license": "GPL-3.0-only"`.
 - Provenance of the shipped build: recorded in `dist/build.json` (upstream
   version and build timestamp).
 
 If you redistribute this package, keep that pointer accurate and reachable.
 Republishing the compiled files without offering the corresponding source is a
-licence violation.
+licence violation — and if the upstream repository ever stops being public, the
+upstream `src/` tree must be added to this package instead.
 
 ## DeepSeek Harness itself
 
