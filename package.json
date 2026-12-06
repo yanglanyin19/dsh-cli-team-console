@@ -44,6 +44,7 @@
     "dist/build.json",
     "dist/assets",
     "skills",
+    "scripts",
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
