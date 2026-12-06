@@ -4,6 +4,12 @@
 
 `dsh-cli-team-console` is licensed **GPL-3.0-only**. See [LICENSE](LICENSE).
 
+Copyright (C) 2026 yanglanyin19.
+
+`LICENSE` holds the verbatim GNU GPL v3 text, unmodified, so licence-detection
+tooling recognises it; the copyright line lives here and in the manifest's
+`author` field instead of being prepended to the licence text.
+
 Two shipped artifacts contain code from the upstream **cli-team-console**
 project, which is also GPL-3.0-only, so the whole package carries one licence:
 

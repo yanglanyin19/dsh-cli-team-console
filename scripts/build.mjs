@@ -18,6 +18,7 @@
 
 import { cp, mkdir, readFile, rm, stat, writeFile, copyFile } from "node:fs/promises"
 import { existsSync } from "node:fs"
+import { createHash } from "node:crypto"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -97,6 +98,16 @@ if (!existsSync(path.join(upstream, "dist", "server.mjs")) || !existsSync(upstre
   process.exit(0)
 }
 
+// The previous manifest is read before `dist/` is cleared, so a rebuild can
+// keep its timestamp when the produced bytes are unchanged.
+const buildManifestPath = path.join(dist, "build.json")
+let previousBuild
+if (existsSync(buildManifestPath)) {
+  try {
+    previousBuild = JSON.parse(await readFile(buildManifestPath, "utf8"))
+  } catch { /* an unreadable manifest is simply rewritten */ }
+}
+
 await rm(dist, { recursive: true, force: true })
 await mkdir(dist, { recursive: true })
 await mkdir(lib, { recursive: true })
@@ -142,12 +153,27 @@ if (existsSync(skillsSource)) {
 // `version` is the vendored server's own version, which the server reports to
 // the host; `pluginVersion` records which release of this package produced the
 // artifacts, so the two version lines stay traceable to each other.
+//
+// `builtAt` moves only when the shipped bytes change. `npm pack` runs this
+// script through `prepack` on every publish, so an unconditional timestamp
+// would dirty the repository each time without recording anything new;
+// `fingerprint` is what makes that comparison possible.
+const fingerprint = createHash("sha256")
+for (const file of ["lib/server.mjs", "dist/app.js", "dist/app.css", "dist/app.html"]) {
+  fingerprint.update(await readFile(path.join(packageDir, file)))
+}
+const contentHash = fingerprint.digest("hex").slice(0, 16)
+let builtAt = new Date().toISOString()
+if (previousBuild?.fingerprint === contentHash && typeof previousBuild.builtAt === "string") {
+  builtAt = previousBuild.builtAt
+}
 await writeFile(
-  path.join(dist, "build.json"),
+  buildManifestPath,
   JSON.stringify({
     version: upstreamVersion,
-    builtAt: new Date().toISOString(),
+    builtAt,
     pluginVersion,
+    fingerprint: contentHash,
     upstream: { name: "cli-team-console", version: upstreamVersion },
   }, null, 2),
 )

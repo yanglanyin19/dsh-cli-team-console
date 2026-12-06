@@ -3,8 +3,13 @@
   "version": "0.12.1",
   "description": "CLI team console for DeepSeek Harness: dispatch tasks to local coding CLIs (Claude Code, Codex, Qoder CLI, and more) from one native panel.",
   "license": "GPL-3.0-only",
+  "author": "yanglanyin19",
   "type": "module",
   "private": false,
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
   "engines": {
     "node": ">=22",
     "dsh": "^0.2.3-alpha.4"

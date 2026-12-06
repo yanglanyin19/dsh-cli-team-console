@@ -79,6 +79,11 @@ if (!existsSync(licensePath)) {
   check(licence.includes("Version 3"), "LICENSE: must be version 3")
   check(licence.includes("END OF TERMS AND CONDITIONS"), "LICENSE: GPL text is truncated")
   check(!/\bMIT License\b/.test(licence), "LICENSE: still contains MIT wording")
+  // The file must be the verbatim licence: a prepended copyright header makes
+  // licence-detection tooling report NOASSERTION instead of GPL-3.0. The
+  // copyright lives in package.json `author` and THIRD_PARTY_NOTICES.md.
+  check(/^\s+GNU GENERAL PUBLIC LICENSE\r?\n/.test(licence),
+    "LICENSE: must start with the GPL title, not a prepended copyright header")
 }
 const noticesPath = path.join(packageDir, "THIRD_PARTY_NOTICES.md")
 check(existsSync(noticesPath), "THIRD_PARTY_NOTICES.md is missing")
@@ -151,6 +156,8 @@ if (existsSync(buildManifestPath)) {
     `dist/build.json: pluginVersion ${build.pluginVersion} does not match package.json ${manifest.version}; run npm run build`)
   check(typeof build.builtAt === "string" && !Number.isNaN(Date.parse(build.builtAt)),
     "dist/build.json: builtAt must be an ISO timestamp")
+  check(typeof build.fingerprint === "string" && build.fingerprint.length > 0,
+    "dist/build.json: fingerprint is required so builtAt only moves when the artifacts change")
 }
 
 // ── locale documents ────────────────────────────────────────────────────────
