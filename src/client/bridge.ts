@@ -1,0 +1,334 @@
+/**
+ * DSH host bridge — drop-in replacement for `src/ui/bridge.ts`.
+ *
+ * The upstream bridge speaks the MCP Apps protocol to `window.parent`. DSH
+ * does not host MCP Apps panels, so this module keeps the exact same public
+ * API and talks to the plugin's own HTTP bridge instead:
+ *
+ *   POST /cli-team-console/api  { name, arguments } -> { ok, result }
+ *
+ * The build aliases `src/ui/bridge.js` to this file, so every upstream UI
+ * module (`app.ts`, `model.ts`, `components/settings.ts`) keeps working
+ * unchanged.
+ */
+
+import { asNumber, asString, isRecord } from "./dom.js"
+
+export type ConnectionState = "connecting" | "connected" | "degraded" | "disconnected"
+
+export interface HostContext {
+  theme?: "light" | "dark"
+  displayMode?: "inline" | "fullscreen" | "pip" | string
+  locale?: string
+  styles?: unknown
+  availableDisplayModes?: string[]
+  [key: string]: unknown
+}
+
+export interface HostInfo {
+  name?: string
+  version?: string
+}
+
+export interface HostCapabilities {
+  [key: string]: unknown
+}
+
+export interface InitializeResult {
+  protocolVersion?: string
+  hostInfo?: HostInfo
+  hostCapabilities?: HostCapabilities
+  hostContext?: HostContext
+}
+
+export interface BridgeCallbacks {
+  onConnection?: (state: ConnectionState, detail?: string) => void
+  onHostContext?: (context: HostContext) => void
+  onToolResult?: (result: unknown) => void
+  onToolCancelled?: (params: unknown) => void
+  onTeardown?: () => void
+}
+
+export interface RequestOptions {
+  timeoutMs?: number
+  label?: string
+}
+
+export class BridgeError extends Error {
+  readonly code: string
+  readonly timeout: boolean
+  readonly detail?: unknown
+
+  constructor(message: string, code: string, timeout = false, detail?: unknown) {
+    super(message)
+    this.name = "BridgeError"
+    this.code = code
+    this.timeout = timeout
+    this.detail = detail
+  }
+}
+
+const API_ROUTE = "/cli-team-console/api"
+const READ_TIMEOUT_MS = 30_000
+const WRITE_TIMEOUT_MS = 120_000
+
+/**
+ * Resolve the plugin's bridge endpoint against the document origin so the
+ * request stays on the Harness origin even behind a path-prefixed deployment.
+ */
+function endpoint(): string {
+  return new URL(API_ROUTE, window.location.origin).toString()
+}
+
+export class HostBridge {
+  private readonly callbacks: BridgeCallbacks
+  private disposed = false
+  private initialized = false
+  private state: ConnectionState = "connecting"
+  private hostInfo: HostInfo = {}
+  private capabilities: HostCapabilities = { serverTools: {}, openLinks: true }
+  private context: HostContext = {}
+  private stateDetail = ""
+
+  constructor(callbacks: BridgeCallbacks) {
+    this.callbacks = callbacks
+  }
+
+  get connectionState(): ConnectionState {
+    return this.state
+  }
+
+  get connectionDetail(): string {
+    return this.stateDetail
+  }
+
+  get hostContext(): HostContext {
+    return this.context
+  }
+
+  get hostCapabilities(): HostCapabilities {
+    return this.capabilities
+  }
+
+  get host(): HostInfo {
+    return this.hostInfo
+  }
+
+  get sessionId(): string | undefined {
+    for (const key of ["sessionId", "threadId", "conversationId", "chatId"]) {
+      const value = this.context[key]
+      if (typeof value === "string" && value.trim()) return value.trim().slice(0, 200)
+    }
+    return undefined
+  }
+
+  get isConnected(): boolean {
+    return this.initialized && !this.disposed
+  }
+
+  hasCapability(name: string): boolean {
+    return Boolean(this.capabilities[name])
+  }
+
+  /**
+   * Probe the bridge so a broken connection surfaces before the UI renders its
+   * empty state.
+   *
+   * This deliberately does NOT throw when the probe fails. The upstream UI
+   * treats a thrown `initialize()` as "no host at all" and renders its
+   * MCP Apps fatal panel, which hides every control — including the model
+   * discovery the settings page performs. A failed probe now marks the bridge
+   * `degraded` and returns normally, so the UI renders and its own retry path
+   * (and its own error text) take over.
+   */
+  async initialize(): Promise<InitializeResult> {
+    if (this.disposed) throw new BridgeError("页面已拆除", "teardown")
+    this.setConnection("connecting", "正在连接 CLI 团队控制台服务")
+    const prefersLight = window.matchMedia?.("(prefers-color-scheme: light)")?.matches === true
+    this.context = {
+      theme: prefersLight ? "light" : "dark",
+      displayMode: "fullscreen",
+      availableDisplayModes: ["fullscreen"],
+      locale: navigator.language || "zh-CN",
+      platform: "desktop",
+    }
+    this.hostInfo = { name: "DeepSeek Harness", version: "1" }
+    const result: InitializeResult = {
+      protocolVersion: "2026-01-26",
+      hostInfo: this.hostInfo,
+      hostCapabilities: this.capabilities,
+      hostContext: this.context,
+    }
+    // Mark the bridge usable before probing: every later call goes through the
+    // same transport, so a probe failure is a connection state, not a reason
+    // to make the whole panel unreachable.
+    this.initialized = true
+    try {
+      await this.invoke("team_snapshot", {}, READ_TIMEOUT_MS, "team_snapshot")
+      this.setConnection("connected", "已连接 CLI 团队控制台服务")
+    } catch (error) {
+      this.setConnection("degraded", errorText(error))
+    }
+    this.callbacks.onHostContext?.(this.context)
+    return result
+  }
+
+  /**
+   * Call one MCP tool through the plugin's HTTP bridge.
+   * Kept for API parity with the MCP Apps bridge.
+   */
+  request<T = unknown>(method: string, params: unknown, options: RequestOptions = {}): Promise<T> {
+    if (this.disposed) return Promise.reject(new BridgeError("页面已拆除，无法继续调用", "teardown"))
+    const label = options.label ?? method
+    const timeoutMs = options.timeoutMs ?? READ_TIMEOUT_MS
+    // The MCP Apps bridge addressed tools by method name; DSH only needs tools.
+    const args = isRecord(params) ? params : {}
+    return this.invoke<T>(method, args, timeoutMs, label)
+  }
+
+  async callTool<T = unknown>(
+    name: string,
+    args: Record<string, unknown> = {},
+    mode: "read" | "write" = "read",
+  ): Promise<T> {
+    const timeoutMs = mode === "write" ? WRITE_TIMEOUT_MS : READ_TIMEOUT_MS
+    return this.invoke<T>(name, args, timeoutMs, `tools/call ${name}`)
+  }
+
+  async openLink(url: string): Promise<boolean> {
+    if (!/^https?:/i.test(url)) return false
+    window.open(url, "_blank", "noopener,noreferrer")
+    return true
+  }
+
+  async downloadFile(filename: string, mimeType: string, text: string): Promise<boolean> {
+    try {
+      const blob = new Blob([text], { type: mimeType })
+      const href = URL.createObjectURL(blob)
+      const anchor = document.createElement("a")
+      anchor.href = href
+      anchor.download = filename
+      anchor.rel = "noopener"
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      window.setTimeout(() => URL.revokeObjectURL(href), 4000)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  notify(): void {
+    /* Notifications have no DSH counterpart; the panel polls instead. */
+  }
+
+  markDegraded(detail: string): void {
+    if (!this.initialized || this.disposed) return
+    this.setConnection("degraded", detail)
+  }
+
+  markConnected(detail = "快照已同步"): void {
+    if (!this.initialized || this.disposed) return
+    if (this.state !== "connected" || this.stateDetail !== detail) this.setConnection("connected", detail)
+  }
+
+  dispose(): void {
+    if (this.disposed) return
+    this.disposed = true
+    this.setConnection("disconnected", "页面已拆除")
+  }
+
+  private setConnection(state: ConnectionState, detail = ""): void {
+    const changed = this.state !== state || this.stateDetail !== detail
+    this.state = state
+    this.stateDetail = detail
+    if (changed) this.callbacks.onConnection?.(state, detail)
+  }
+
+  private async invoke<T>(name: string, args: Record<string, unknown>, timeoutMs: number, label: string): Promise<T> {
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs)
+    try {
+      const response = await fetch(endpoint(), {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-cli-team-console": "1" },
+        body: JSON.stringify({ name, arguments: args }),
+        signal: controller.signal,
+        credentials: "same-origin",
+      })
+      if (!response.ok) {
+        throw new BridgeError(`${label} 返回 HTTP ${response.status}`, "http_error", false, response.status)
+      }
+      const payload: unknown = await response.json()
+      if (!isRecord(payload)) throw new BridgeError(`${label} 返回了无效响应`, "bad_response", false, payload)
+      if (payload.ok !== true) {
+        throw new BridgeError(asString(payload.error) || `${label} 调用失败`, "tool_error", false, payload)
+      }
+      return payload.result as T
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw new BridgeError(`${label} 在 ${Math.round(timeoutMs / 1000)} 秒内未返回`, "timeout", true)
+      }
+      if (error instanceof BridgeError) throw error
+      throw new BridgeError(errorText(error), "network_error", false, error)
+    } finally {
+      window.clearTimeout(timer)
+    }
+  }
+}
+
+export function extractCallToolError(result: unknown): string | null {
+  if (!isRecord(result)) return null
+  if (result.isError !== true) return null
+  const content = result.content
+  if (Array.isArray(content)) {
+    for (const block of content) {
+      if (isRecord(block) && block.type === "text" && typeof block.text === "string") return block.text
+    }
+  }
+  if (isRecord(result.error) && typeof result.error.message === "string") return result.error.message
+  return "工具返回 isError=true"
+}
+
+export function unwrapStructured(result: unknown): unknown {
+  if (!isRecord(result)) return result
+  if (isRecord(result.structuredContent)) return result.structuredContent
+  if (Array.isArray(result.content)) {
+    for (const block of result.content) {
+      if (isRecord(block) && block.type === "text" && typeof block.text === "string") {
+        const text = block.text.trim()
+        if (text.startsWith("{") || text.startsWith("[")) {
+          try {
+            return JSON.parse(text) as unknown
+          } catch {
+            return text
+          }
+        }
+        return text
+      }
+    }
+  }
+  return result
+}
+
+export function errorText(error: unknown): string {
+  if (error instanceof BridgeError) {
+    if (error.timeout) return `未确认：${error.message}。已停止本次请求，未自动重试。`
+    return error.message
+  }
+  if (error instanceof Error) return error.message
+  if (isRecord(error) && typeof error.message === "string") return error.message
+  return typeof error === "string" ? error : "未知错误"
+}
+
+export function errorIsTimeout(error: unknown): boolean {
+  return error instanceof BridgeError && error.timeout
+}
+
+export function resultRevision(result: unknown): number {
+  if (isRecord(result) && isRecord(result.structuredContent)) {
+    return asNumber(result.structuredContent.revision)
+  }
+  return -1
+}

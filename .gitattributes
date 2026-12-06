@@ -1,0 +1,7 @@
+# Normalise line endings so a checkout on any platform matches the packed files.
+* text=auto eol=lf
+
+# The vendored server and compiled UI are build output: never rewrite them.
+lib/server.mjs -text
+dist/app.js -text
+dist/app.css -text

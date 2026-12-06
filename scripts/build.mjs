@@ -1,0 +1,139 @@
+/**
+ * Build the DSH bundle.
+ *
+ * Two inputs come from the sibling `cli-team-console` checkout at build time
+ * (this file is a development tool, never shipped as logic):
+ *   - `../dist/server.mjs`  the MCP server, vendored verbatim to `lib/`
+ *   - `../src/ui/**`        the console UI, compiled against the DSH bridge
+ *
+ * Everything else is produced or copied here, so the published package runs
+ * from its own files with no reference back to the source checkout.
+ *
+ * This package also ships as a standalone repository. There the sibling
+ * sources do not exist, so the committed `lib/` and `dist/` artifacts are the
+ * input: the script verifies they are present and skips the rebuild. That keeps
+ * `npm pack` and `npm publish` working from a plain clone without requiring the
+ * upstream checkout, which `publish` guidance requires of a distributed bundle.
+ */
+
+import { build } from "esbuild"
+import { cp, mkdir, readFile, rm, stat, writeFile, copyFile } from "node:fs/promises"
+import { existsSync } from "node:fs"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const packageDir = path.resolve(here, "..")
+const upstream = path.resolve(packageDir, "..")
+const dist = path.join(packageDir, "dist")
+const lib = path.join(packageDir, "lib")
+const bridgeShim = path.join(packageDir, "src", "client", "bridge.ts")
+const upstreamUi = path.join(upstream, "src", "ui")
+
+/**
+ * Redirect every `bridge.js` import inside the upstream UI tree to the DSH
+ * bridge. This is the only source-level divergence from upstream, and it lives
+ * entirely here: `../src/ui/**` is never modified.
+ *
+ * The DSH bridge lives outside the UI tree, so its own relative imports
+ * (`./dom.js`) are resolved back into the upstream UI sources instead of
+ * requiring a second copy of those helpers.
+ */
+const aliasBridge = {
+  name: "dsh-bridge-alias",
+  setup(context) {
+    context.onResolve({ filter: /(^|\/)bridge\.js$/ }, (args) => {
+      const fromUi = args.importer && path.resolve(args.importer).startsWith(upstreamUi + path.sep)
+      if (!fromUi) return undefined
+      return { path: bridgeShim }
+    })
+    context.onResolve({ filter: /^\.\/[a-z-]+\.js$/ }, (args) => {
+      if (path.resolve(args.importer) !== bridgeShim) return undefined
+      const candidate = path.join(upstreamUi, args.path.replace(/\.js$/, ".ts"))
+      return existsSync(candidate) ? { path: candidate } : undefined
+    })
+  },
+}
+
+const ownManifest = JSON.parse(await readFile(path.join(packageDir, "package.json"), "utf8"))
+const upstreamManifestPath = path.join(upstream, "package.json")
+const hasUpstreamManifest = existsSync(upstreamManifestPath)
+const version = hasUpstreamManifest
+  ? JSON.parse(await readFile(upstreamManifestPath, "utf8")).version
+  : ownManifest.version
+
+const ARTIFACTS = [
+  path.join(lib, "server.mjs"),
+  path.join(dist, "app.js"),
+  path.join(dist, "app.html"),
+]
+
+/**
+ * Standalone checkout: the published files are committed, so there is nothing
+ * to rebuild and no upstream sources to read. Verify the artifacts exist and
+ * stop, so packing a clone never needs the parent repository.
+ */
+if (!existsSync(path.join(upstream, "dist", "server.mjs")) || !existsSync(upstreamUi)) {
+  const missing = ARTIFACTS.filter((file) => !existsSync(file))
+  if (missing.length > 0) {
+    throw new Error(
+      `Upstream sources are absent and the shipped artifacts are incomplete:\n  ${missing.map((file) => path.relative(packageDir, file)).join("\n  ")}\n` +
+      `Either build the parent cli-team-console checkout first, or restore the committed lib/ and dist/ files.`,
+    )
+  }
+  const sizes = await Promise.all(ARTIFACTS.map(async (file) => [`  ${path.relative(packageDir, file).replace(/\\/g, "/")}`, (await stat(file)).size]))
+  console.log(`dsh-cli-team-console ${ownManifest.version} — standalone checkout, keeping committed artifacts`)
+  for (const [label, bytes] of sizes) console.log(`${label.padEnd(20)} ${(bytes / 1024).toFixed(0)} KiB`)
+  process.exit(0)
+}
+
+await rm(dist, { recursive: true, force: true })
+await mkdir(dist, { recursive: true })
+await mkdir(lib, { recursive: true })
+
+// 1. Vendor the MCP server. It is self-contained ESM with no bare imports.
+await copyFile(path.join(upstream, "dist", "server.mjs"), path.join(lib, "server.mjs"))
+
+// 2. Compile the console UI against the DSH bridge.
+await build({
+  entryPoints: [path.join(upstreamUi, "main.ts")],
+  outfile: path.join(dist, "app.js"),
+  bundle: true,
+  platform: "browser",
+  format: "iife",
+  target: ["chrome120"],
+  minify: true,
+  sourcemap: false,
+  loader: { ".svg": "dataurl", ".png": "dataurl", ".webp": "dataurl" },
+  plugins: [aliasBridge],
+})
+
+// 3. Copy the HTML shell; keep inlining placeholders intact.
+await copyFile(path.join(upstreamUi, "app.html"), path.join(dist, "app.html"))
+
+// 4. Bundle icon assets the UI may reference.
+const iconSource = path.join(upstream, "assets", "icons")
+if (existsSync(iconSource)) {
+  await cp(iconSource, path.join(dist, "assets", "icons"), { recursive: true })
+}
+
+// 5. Skill bundle the MCP server loads from `<pluginRoot>/skills`.
+const skillsSource = path.join(upstream, "skills")
+if (existsSync(skillsSource)) {
+  await rm(path.join(packageDir, "skills"), { recursive: true, force: true })
+  await cp(skillsSource, path.join(packageDir, "skills"), { recursive: true })
+}
+
+// 6. Build manifest read by the MCP server for its reported version.
+await writeFile(
+  path.join(dist, "build.json"),
+  JSON.stringify({ version, builtAt: new Date().toISOString() }, null, 2),
+)
+
+const appJs = await stat(path.join(dist, "app.js"))
+const appCss = await stat(path.join(dist, "app.css")).catch(() => undefined)
+const server = await stat(path.join(lib, "server.mjs"))
+console.log(`dsh-cli-team-console ${version} built`)
+console.log(`  dist/app.js      ${(appJs.size / 1024).toFixed(0)} KiB`)
+console.log(`  dist/app.css     ${appCss ? `${(appCss.size / 1024).toFixed(0)} KiB` : "missing"}`)
+console.log(`  lib/server.mjs   ${(server.size / 1024).toFixed(0)} KiB`)

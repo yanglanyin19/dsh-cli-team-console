@@ -1,0 +1,1 @@
+![CLI team console panel inside DeepSeek Harness](preview.svg)

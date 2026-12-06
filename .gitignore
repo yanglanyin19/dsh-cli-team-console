@@ -1,0 +1,26 @@
+# Dependencies installed by pnpm
+node_modules/
+
+# Packed tarballs
+*.tgz
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Editor and OS noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Build tool cache
+.esbuild/
+
+# NOTE: `lib/` and `dist/` are intentionally tracked.
+# They hold the shipped runtime artifacts: `lib/server.mjs` is the vendored MCP
+# server, and `lib/host.js`, `lib/client.js`, `dist/app.*` are what a DSH
+# profile loads. A git installation receives sources without running a build
+# script, so these files must be committed or the installed package cannot
+# start. Rebuild them with `npm run build` from a full source checkout.

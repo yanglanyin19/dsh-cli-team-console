@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "CLI team console",
+    "description": "Dispatch work to local coding CLIs (Claude Code, Codex, Qoder CLI and others) from one panel: task flow, streaming sessions, approvals, meetings and provider health.",
+    "detail": "docs/DETAIL.md"
+  }
+}

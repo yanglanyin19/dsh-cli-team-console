@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "CLI 团队控制台",
+    "description": "在一个面板里把任务派发给本机编程 CLI（Claude Code、Codex、Qoder CLI 等）：任务流程、流式会话、审批、会议与 CLI 健康状态。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

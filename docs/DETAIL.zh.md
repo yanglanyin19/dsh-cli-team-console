@@ -1,0 +1,1 @@
+![DeepSeek Harness 中的 CLI 团队控制台面板](preview.svg)

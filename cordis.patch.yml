@@ -1,0 +1,28 @@
+# DeepSeek Harness bundle patch.
+#
+# A single insert: the Host half of the CLI team console. The Client half is
+# declared by `dsh.client` in package.json and needs no row here.
+#
+# `dsh plugin add` appends this package to `dsh.profile.bundles`, which makes
+# the profile merge this patch at boot. Manual installs may instead copy the
+# `insert` block into the profile's own `cordis.patch.yml`.
+- insert:
+    - id: cli-team-console
+      name: 'dsh-cli-team-console'
+      config:
+        # Absolute path to the Node executable that runs the MCP server. Empty
+        # means "the Node running this Harness"; set it when the Harness runs on
+        # a different Node than the one the server needs (>= 22).
+        nodePath: ''
+        # Absolute path to the bundled MCP server. Empty means the copy shipped
+        # inside this package at lib/server.mjs.
+        serverPath: ''
+        # Isolated data directory for config, tasks, meetings and worktrees.
+        # Empty means $DSH_HOME/cli-team-console. Keeping this separate from
+        # another host's data directory avoids two servers fighting over the
+        # meeting lease file.
+        dataDir: ''
+        # Per-call MCP tool timeout in milliseconds.
+        toolCallTimeoutMs: 120000
+        # Startup budget for the MCP handshake and first tool discovery.
+        startupTimeoutMs: 60000
