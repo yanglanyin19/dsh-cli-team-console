@@ -1,26 +1,106 @@
-# Dependencies installed by pnpm
+# ─────────────────────────────────────────────────────────────────────────────
+# Default deny.
+#
+# This repository is a *distribution* repository: it tracks only the files a
+# released DeepSeek Harness bundle needs, plus the metadata that describes it.
+# Everything else is ignored by default — personal notes, decision records,
+# tests, scratch probes, local configuration, credentials, and anything else
+# dropped into this folder. A new file never enters the repository until someone
+# deliberately adds it to the allow-list below.
+#
+# To publish a new runtime file, add an `!` line for it *and* for every parent
+# directory. `npm run verify` and `npm pack --dry-run` are the safety net: a file
+# that is needed but forgotten here shows up as `files entry ... matches
+# nothing`, or as a missing artifact.
+# ─────────────────────────────────────────────────────────────────────────────
+*
+
+# Repository configuration
+!.gitignore
+!.gitattributes
+
+# Package manifest and product documentation
+!package.json
+!README.md
+!LICENSE
+!THIRD_PARTY_NOTICES.md
+
+# Composition layer and display resources
+!cordis.patch.yml
+!icon.svg
+!locale/
+!locale/*.json
+!docs/
+!docs/DETAIL.md
+!docs/DETAIL.zh.md
+!docs/preview.svg
+
+# Plugin code and shipped artifacts
+!lib/
+!lib/host.js
+!lib/client.js
+!lib/server.mjs
+!dist/
+!dist/app.html
+!dist/app.css
+!dist/app.js
+!dist/build.json
+!dist/assets/
+!dist/assets/icons/
+!dist/assets/icons/*.svg
+!skills/
+!skills/**
+!src/
+!src/client/
+!src/client/bridge.ts
+
+# Build and pre-publish tooling
+!scripts/
+!scripts/build.mjs
+!scripts/verify.mjs
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Never tracked, even if a future allow-list line is written too broadly.
+# These exist so an accidental `!` cannot resurrect them.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Local notes, decision records, reports and archives
+notes/
+reports/
+archive/
+artifacts/
+probes/
+logs/
+decisions/
+*.local.md
+DEVELOPMENT_BRIEF.md
+AGENTS.md
+
+# Tests and their output
+tests/
+test/
+*.test.*
+coverage/
+
+# Secrets and local environment
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+.secrets
+secrets/
+local-settings.json
+*.local.json
+
+# Dependencies, tarballs and caches
 node_modules/
-
-# Packed tarballs
 *.tgz
-
-# Logs
-*.log
-npm-debug.log*
-pnpm-debug.log*
+.esbuild/
 
 # Editor and OS noise
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
-
-# Build tool cache
-.esbuild/
-
-# NOTE: `lib/` and `dist/` are intentionally tracked.
-# They hold the shipped runtime artifacts: `lib/server.mjs` is the vendored MCP
-# server, and `lib/host.js`, `lib/client.js`, `dist/app.*` are what a DSH
-# profile loads. A git installation receives sources without running a build
-# script, so these files must be committed or the installed package cannot
-# start. Rebuild them with `npm run build` from a full source checkout.
