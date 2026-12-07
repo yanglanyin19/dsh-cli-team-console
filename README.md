@@ -11,7 +11,7 @@ The main agent keeps the conversation. The plugin starts, supervises, and summar
   - **Session header** — a `CLI 团队` button in the conversation's action row that opens the console in the right sidebar, beside the conversation.
   - **Plugins page** — a `CLI 团队控制台` tab where the bundle is discovered.
 - **Eleven model-facing tools** so the agent can dispatch and supervise work without you copying output between windows.
-- **Isolated data directory**, so this install never fights another host over the same task store or meeting lease.
+- **Isolated data directory**, so this install never fights another host over the same task store.
 
 ## Requirements
 
@@ -60,14 +60,14 @@ The row accepts these keys under `config` in `cordis.patch.yml`; every one is op
 |---|---|---|
 | `serverPath` | `lib/server.mjs` in this package | Absolute path to the MCP server entry point. |
 | `nodePath` | the Node running the Harness | Node (>= 22) used to spawn the server. Set it when the Harness runs on an older Node. |
-| `dataDir` | `$DSH_HOME/cli-team-console` | Config, tasks, meetings and worktrees. Keep it separate from another host's directory. |
+| `dataDir` | `$DSH_HOME/cli-team-console` | Config, tasks and worktrees. Keep it separate from another host's directory. |
 | `toolCallTimeoutMs` | `120000` | Per-call timeout for one MCP tool. |
 | `startupTimeoutMs` | `60000` | Budget for the MCP handshake and first tool discovery. |
 | `tools` | the core dispatch set | Which MCP tools to bridge onto the model's tool list. |
 
 ## Tools exposed to the model
 
-`team_snapshot`, `team_task_detail`, `team_delegate`, `team_wait`, `team_send`, `team_cancel`, `team_approve`, `team_provider_models`, `team_skill_catalog`, `team_meeting_list`, `team_meeting_detail`.
+`team_snapshot`, `team_task_detail`, `team_delegate`, `team_wait`, `team_send`, `team_cancel`, `team_approve`, `team_provider_models`, `team_skill_catalog`, `team_provider_probe`, `team_provider_check_updates`.
 
 The full catalog stays reachable from the panel. Bridging every tool would put a large schema prefix on every request for operations the panel already covers, so the default is the dispatch workflow an agent actually drives; extend it with the `tools` key when you need more.
 
@@ -113,7 +113,7 @@ because DSH cannot host what upstream expects:
 | `src/ui/**` | Compiled unchanged, **except** `src/ui/bridge.ts` |
 | `src/ui/bridge.ts` | Replaced by `src/client/bridge.ts` at build time — upstream speaks MCP Apps `postMessage`; DSH has no such host, so this package talks to its own same-origin HTTP bridge instead |
 
-Everything else in the console (task flow canvas, session panes, meeting board,
+Everything else in the console (task flow canvas, session panes, settings,
 settings) is upstream code reaching the host through that one swapped module.
 
 ### Versioning
@@ -131,7 +131,7 @@ before it can be published.
 
 - **The panel is a framed document, not a React re-implementation.** The console is ~300 KiB of purpose-built DOM and SVG canvas code; the panel embeds the shipped document and reports its connection state around it. It therefore does not inherit DSH theme tokens inside the frame. The document follows the system light/dark preference and its own appearance settings.
 - **Tool schemas are forwarded, not translated.** Keys outside the tool registry's supported JSON Schema subset are dropped before registration, so a tool whose input schema relies on an unsupported keyword may present a narrower form than the MCP server declares.
-- **One server process per Harness.** The plugin spawns the MCP server itself; adding a second entry that points at the same data directory will contend for the meeting lease file.
+- **One server process per Harness.** The plugin spawns the MCP server itself; adding a second entry that points at the same data directory will contend for the task store.
 - **Model discovery reports what exists on this machine.** Each provider's model list comes from that CLI's own config files and, where supported, a live `--list-models` command. A CLI that is not installed has no models to read; the plugin labels that case explicitly (`notInstalled: true` plus a "CLI is not installed" detail) instead of the upstream "no models found in known config or cache", which read like a broken discovery. Install and sign in to the CLI to make its models appear.
 
 ## Licence
