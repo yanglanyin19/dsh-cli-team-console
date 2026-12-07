@@ -1,6 +1,6 @@
 {
   "name": "dsh-cli-team-console",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "CLI team console for DeepSeek Harness: dispatch tasks to local coding CLIs (Claude Code, Codex, Qoder CLI, and more) from one native panel.",
   "license": "GPL-3.0-only",
   "author": "yanglanyin19",

@@ -6,6 +6,38 @@ All notable changes to this package are recorded here. This package versions
 independently of the upstream `cli-team-console` project; the upstream version
 each release bundles is listed alongside it.
 
+## 0.14.0 — 2026-12-07
+
+Bundles upstream `cli-team-console` **0.14.0**.
+
+### Changed
+
+- **Tracks upstream 0.14.0.** The vendored MCP server, console UI, skill bundle
+  and icons were rebuilt from upstream 0.14.0 and remain byte-identical copies
+  (only `src/ui/bridge.ts` is substituted).
+- **`team_host_review_approval` joins the bridged set; `team_approve` leaves
+  it.** Upstream split approvals into two halves: an app-only decision replay
+  (`team_approve`, `team_approve_batch`) that is pinned to `actor: "user"`, and
+  a model-facing first pass (`team_host_review_approval`) that is fenced by the
+  server. Bridging the app-only half would have let the model approve its own
+  requests as the user, defeating the fence upstream added in this release, so
+  it is no longer in the default whitelist. The count stays at eleven.
+- **Artifacts grew.** `lib/server.mjs` went from 263 KiB to 300 KiB and
+  `dist/app.js` from 251 KiB to 266 KiB, while `dist/app.css` dropped from
+  105 KiB to 98 KiB, as upstream added the approval control plane, capability
+  matrix and same-CLI concurrency support.
+- **Concurrent hosts are read-only, not contended.** Upstream added a single
+  writer lock, so a second live process on the same data directory now degrades
+  to read-only instead of fighting over the task store. The README's limitation
+  entry says so.
+
+### Documentation
+
+- Documented the approval boundary in both READMEs: what the agent may clear
+  (low-risk, in-workspace), what it may only refuse or escalate (high-risk and
+  out-of-workspace), and that the server refuses a host `allow` on the latter.
+- Refreshed the artifact sizes quoted in the known-limitations section.
+
 ## 0.13.0 — 2026-12-07
 
 Bundles upstream `cli-team-console` **0.13.0**.

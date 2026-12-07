@@ -17,10 +17,10 @@
         # Absolute path to the bundled MCP server. Empty means the copy shipped
         # inside this package at lib/server.mjs.
         serverPath: ''
-        # Isolated data directory for config, tasks, meetings and worktrees.
-        # Empty means $DSH_HOME/cli-team-console. Keeping this separate from
-        # another host's data directory avoids two servers fighting over the
-        # meeting lease file.
+        # Isolated data directory for config, tasks, approval audit log and
+        # worktrees. Empty means $DSH_HOME/cli-team-console. Keeping this
+        # separate from another host's data directory avoids a second process
+        # taking over the writer lock and dropping this one to read-only.
         dataDir: ''
         # Per-call MCP tool timeout in milliseconds.
         toolCallTimeoutMs: 120000

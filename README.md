@@ -12,7 +12,7 @@ The main agent keeps the conversation. The plugin starts, supervises, and summar
   - **Left sidebar** — a panel launcher beside Plugins and the plugin market; selecting it opens the console as a main panel.
   - **Right sidebar** — a card on the right sidebar's start page; picking it opens the console beside the conversation.
   - **Plugins page** — a `CLI 团队控制台` tab where the bundle is discovered.
-- **Eleven model-facing tools** so the agent can dispatch and supervise work without you copying output between windows.
+- **Eleven model-facing tools** so the agent can dispatch and supervise work without you copying output between windows — plus a host-side first pass over approval requests that keeps the final say with you.
 - **Isolated data directory**, so this install never fights another host over the same task store.
 
 ## Requirements
@@ -33,7 +33,7 @@ dsh plugin --profile <your-profile> add dsh-cli-team-console
 
 ```sh
 npm pack
-dsh plugin --profile <your-profile> add ./dsh-cli-team-console-0.13.0.tgz
+dsh plugin --profile <your-profile> add ./dsh-cli-team-console-0.14.0.tgz
 ```
 
 ### From a local directory
@@ -69,20 +69,36 @@ The row accepts these keys under `config` in `cordis.patch.yml`; every one is op
 
 ## Tools exposed to the model
 
-`team_snapshot`, `team_task_detail`, `team_delegate`, `team_wait`, `team_send`, `team_cancel`, `team_approve`, `team_provider_models`, `team_skill_catalog`, `team_provider_probe`, `team_provider_check_updates`.
+`team_snapshot`, `team_task_detail`, `team_delegate`, `team_wait`, `team_send`, `team_cancel`, `team_host_review_approval`, `team_provider_models`, `team_skill_catalog`, `team_provider_probe`, `team_provider_check_updates`.
 
 The full catalog stays reachable from the panel. Bridging every tool would put a large schema prefix on every request for operations the panel already covers, so the default is the dispatch workflow an agent actually drives; extend it with the `tools` key when you need more.
 
+`team_approve` and `team_approve_batch` are **not** bridged by default, and that is deliberate. Upstream marks both as app-only and pins `actor: "user"` on them, because they replay a decision the user already made in the console. Bridging either would hand the model the user's authority and let it clear its own approval queue — the exact escalation upstream's high-risk fence exists to prevent. `team_host_review_approval` is the model's side of that fence: it may allow low-risk in-workspace work and deny anything, but the server refuses a host `allow` on a high-risk request and forces it to you.
+
 A tool the running MCP server does not offer is skipped with a warning rather than failing activation, so a tool removed upstream never breaks the panel.
+
+## Approvals
+
+A CLI that asks for permission parks the task in `waiting_approval`. You decide in the panel; the agent decides nothing on your behalf unless you let it.
+
+The agent can pre-review a request with `team_host_review_approval`, which classifies it first and records an audit entry at `<dataDir>/audit/approvals.jsonl` before anything is written back to the CLI:
+
+| Risk | Agent may | Outcome |
+|---|---|---|
+| Low — in-workspace reads, builds, tests, edits | allow, deny, or escalate | Cleared or refused directly |
+| High — outside the workspace, `git push`, history rewrite, `rm -rf`, global installs, credentials | deny or escalate **only** | An `allow` is refused by the server and logged as blocked |
+
+A request with no recognisable command, or one arriving over the stdin channel with nothing to inspect, is classified high-risk by default. When several requests queue up, the panel shows them as a stack and `team_approve_batch` clears the batch in one step — after checking the batch digest it displays, so a stale confirmation cannot approve a request you never saw.
 
 ## Skills
 
-The bundle ships the `cli-team` skill under `skills/`, which the MCP server reads from its own package root. It teaches the agent the dispatch workflow: snapshot first, split work into independently verifiable tasks, prefer isolated Git worktrees for write tasks, never read credentials, never approve a CLI's permission request on the user's behalf.
+The bundle ships the `cli-team` skill under `skills/`, which the MCP server reads from its own package root. It teaches the agent the dispatch workflow: snapshot first, split work into independently verifiable tasks, prefer isolated Git worktrees for write tasks, never read credentials, and never approve a high-risk request on the user's behalf — escalate it instead.
 
 ## Security boundaries
 
 - The plugin **never** reads or prints API keys, OAuth tokens, or login caches.
-- It **never** approves a CLI permission prompt itself; approvals stay with you in the panel.
+- It **never** approves a high-risk CLI permission prompt itself. Low-risk in-workspace requests may be cleared by the agent on your behalf; anything outside that boundary is refused by the server even if the agent tries, and reaches you instead.
+- Every approval decision is written to an audit log before it is sent to the CLI. If that write fails, the decision is not delivered.
 - It does **not** commit, push, merge, or delete worktrees automatically.
 - Write tasks default to an isolated Git worktree; non-Git directories run serially.
 - The panel and its JSON bridge are served on the Harness's own origin. The bridge refuses requests without its `x-cli-team-console` header, so a cross-site form post cannot reach a tool.
@@ -121,9 +137,9 @@ This package versions **independently** of upstream `cli-team-console`. Upstream
 
 ## Known limitations
 
-- **The panel is a framed document, not a React re-implementation.** The console is ~250 KiB of purpose-built DOM and SVG canvas code; the panel embeds the shipped document and reports its connection state around it. It therefore does not inherit DSH theme tokens inside the frame. The document follows the system light/dark preference and its own appearance settings.
+- **The panel is a framed document, not a React re-implementation.** The console is ~266 KiB of purpose-built DOM and SVG canvas code; the panel embeds the shipped document and reports its connection state around it. It therefore does not inherit DSH theme tokens inside the frame. The document follows the system light/dark preference and its own appearance settings.
 - **Tool schemas are forwarded, not translated.** Keys outside the tool registry's supported JSON Schema subset are dropped before registration, so a tool whose input schema relies on an unsupported keyword may present a narrower form than the MCP server declares.
-- **One server process per Harness.** The plugin spawns the MCP server itself; adding a second entry that points at the same data directory will contend for the task store.
+- **One writable server process per data directory.** The plugin spawns the MCP server itself. A second live process pointed at the same `dataDir` detects the first through `writer.lock.json` and drops to read-only rather than contending for the task store, so it will refuse to dispatch but still shows the shared state.
 - **Model discovery reports what exists on this machine.** Each provider's model list comes from that CLI's own config files and, where supported, a live `--list-models` command. A CLI that is not installed has no models to read; the plugin labels that case explicitly (`notInstalled: true` plus a "CLI is not installed" detail) instead of the upstream "no models found in known config or cache", which read like a broken discovery. Install and sign in to the CLI to make its models appear.
 
 ## Licence
