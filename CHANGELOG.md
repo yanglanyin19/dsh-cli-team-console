@@ -6,6 +6,46 @@ All notable changes to this package are recorded here. This package versions
 independently of the upstream `cli-team-console` project; the upstream version
 each release bundles is listed alongside it.
 
+## 0.15.0 — 2026-12-08
+
+Bundles upstream `cli-team-console` **0.15.0**.
+
+### Added
+
+- **Chat tab.** The console gains a second way to use a CLI: talk to one
+  directly instead of dispatching a task. It runs through the same task manager
+  and adapters as dispatch, keeps one ACP session hot across turns while its
+  baseline is unchanged, and applies per-turn overrides without swapping a model
+  behind your back. A `generation` counter drops late events from cancelled or
+  timed-out turns so they cannot leak into the next one.
+- **Multi-source skills, opt-in.** The Chat tab can gather skills from the
+  bundle, trusted directories, the host agent and the target CLI's global
+  directory. Every source starts unchecked. Global reads are confined to
+  `<skills-root>/<single-subdir>/SKILL.md`, rejecting symlink escapes and
+  sibling config or credential files.
+- **Read-only MCP discovery.** Host MCP servers are listed in the Chat tab from
+  a whitelisted set of config files, with user names stripped and query strings
+  and passwords redacted. Nothing is executed.
+
+### Changed
+
+- **Tracks upstream 0.15.0.** The vendored MCP server, console UI, skill bundle
+  and icons were rebuilt from upstream 0.15.0 and remain byte-identical copies
+  (only `src/ui/bridge.ts` is substituted).
+- **The bridged set is unchanged at eleven tools.** Upstream's two new tools
+  (`team_chat_resources`, `team_chat_close`) are app-only — the Chat tab drives
+  them — so the whitelist needed no edit this time. Upstream's bridge contract
+  also did not change, so the DSH bridge again needed no edit.
+- **Artifacts grew again.** `lib/server.mjs` 300 → 319 KiB, `dist/app.js`
+  266 → 290 KiB, `dist/app.css` 98 → 102 KiB, as upstream added the Chat tab,
+  ACP session reuse and MCP discovery.
+
+### Documentation
+
+- Documented the Chat tab, multi-source skills and read-only MCP discovery in
+  both READMEs, including what the redaction covers.
+- Refreshed the artifact size quoted in the known-limitations section.
+
 ## 0.14.0 — 2026-12-07
 
 Bundles upstream `cli-team-console` **0.14.0**.

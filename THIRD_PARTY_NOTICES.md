@@ -33,9 +33,9 @@ GPL-3.0 requires that whoever receives these binaries can obtain the source they
 were built from.
 
 - Repository: <https://github.com/yanglanyin19/cli-team-console> (public)
-- Version of the bundled code: **cli-team-console 0.14.0**. The manifest at
+- Version of the bundled code: **cli-team-console 0.15.0**. The manifest at
   <https://github.com/yanglanyin19/cli-team-console/blob/main/package.json>
-  declares `"version": "0.14.0"` and `"license": "GPL-3.0-only"`.
+  declares `"version": "0.15.0"` and `"license": "GPL-3.0-only"`.
 - This package versions independently of the upstream project, so the two
   numbers can differ. `dist/build.json` records both: `version` is the vendored
   server's version (the server reports it to the host) and `pluginVersion` is

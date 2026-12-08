@@ -33,7 +33,7 @@ dsh plugin --profile <your-profile> add dsh-cli-team-console
 
 ```sh
 npm pack
-dsh plugin --profile <your-profile> add ./dsh-cli-team-console-0.14.0.tgz
+dsh plugin --profile <your-profile> add ./dsh-cli-team-console-0.15.0.tgz
 ```
 
 ### From a local directory
@@ -94,11 +94,22 @@ A request with no recognisable command, or one arriving over the stdin channel w
 
 The bundle ships the `cli-team` skill under `skills/`, which the MCP server reads from its own package root. It teaches the agent the dispatch workflow: snapshot first, split work into independently verifiable tasks, prefer isolated Git worktrees for write tasks, never read credentials, and never approve a high-risk request on the user's behalf — escalate it instead.
 
+The console's own **Chat** tab can also pull skills from several sources at once — the ones bundled here, your trusted directories, the host agent's skills, and the target CLI's global skills. Every source starts **unchecked**, so nothing is injected into a chat turn unless you tick it. Reading a global directory is restricted to `<skills-root>/<single-subdir>/SKILL.md`; symlink escapes and sibling config or credential files are rejected.
+
+## Chat tab
+
+Besides dispatching tasks, the panel has a **Chat** tab that talks to one CLI directly, through the same task manager and adapters as dispatch — not a second code path. It keeps one ACP session hot between turns and reuses the process while its baseline (`cwd`, profile, mode, model, reasoning effort, skills, extra directories) is unchanged; changing any of those tears the process down and rebuilds it. A per-turn override of model, reasoning effort, context window, skills or mode applies to that turn only, and an unknown model is refused rather than silently swapped. Changing `cwd` starts a new session and offers to carry the summary over.
+
+Each turn carries a `generation` number, so a late `session/update` or permission request from a cancelled or timed-out turn is dropped instead of leaking into the next one. `team_chat_close` (or idle timeout, or server shutdown) reclaims the process.
+
+The Chat tab also lists MCP servers found in the host's own configuration, read-only. Only a whitelisted set of config files is read; paths are printed with the user name stripped and any query string or password replaced by `<REDACTED>`. Nothing is executed or written.
+
 ## Security boundaries
 
 - The plugin **never** reads or prints API keys, OAuth tokens, or login caches.
 - It **never** approves a high-risk CLI permission prompt itself. Low-risk in-workspace requests may be cleared by the agent on your behalf; anything outside that boundary is refused by the server even if the agent tries, and reaches you instead.
 - Every approval decision is written to an audit log before it is sent to the CLI. If that write fails, the decision is not delivered.
+- The MCP server list in the Chat tab is **read-only and redacted**: only whitelisted config files are read, user names are stripped from paths, and query strings and passwords become `<REDACTED>`. Nothing from those files is executed.
 - It does **not** commit, push, merge, or delete worktrees automatically.
 - Write tasks default to an isolated Git worktree; non-Git directories run serially.
 - The panel and its JSON bridge are served on the Harness's own origin. The bridge refuses requests without its `x-cli-team-console` header, so a cross-site form post cannot reach a tool.
@@ -137,7 +148,7 @@ This package versions **independently** of upstream `cli-team-console`. Upstream
 
 ## Known limitations
 
-- **The panel is a framed document, not a React re-implementation.** The console is ~266 KiB of purpose-built DOM and SVG canvas code; the panel embeds the shipped document and reports its connection state around it. It therefore does not inherit DSH theme tokens inside the frame. The document follows the system light/dark preference and its own appearance settings.
+- **The panel is a framed document, not a React re-implementation.** The console is ~290 KiB of purpose-built DOM and SVG canvas code; the panel embeds the shipped document and reports its connection state around it. It therefore does not inherit DSH theme tokens inside the frame. The document follows the system light/dark preference and its own appearance settings.
 - **Tool schemas are forwarded, not translated.** Keys outside the tool registry's supported JSON Schema subset are dropped before registration, so a tool whose input schema relies on an unsupported keyword may present a narrower form than the MCP server declares.
 - **One writable server process per data directory.** The plugin spawns the MCP server itself. A second live process pointed at the same `dataDir` detects the first through `writer.lock.json` and drops to read-only rather than contending for the task store, so it will refuse to dispatch but still shows the shared state.
 - **Model discovery reports what exists on this machine.** Each provider's model list comes from that CLI's own config files and, where supported, a live `--list-models` command. A CLI that is not installed has no models to read; the plugin labels that case explicitly (`notInstalled: true` plus a "CLI is not installed" detail) instead of the upstream "no models found in known config or cache", which read like a broken discovery. Install and sign in to the CLI to make its models appear.
