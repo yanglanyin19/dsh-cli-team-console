@@ -94,6 +94,14 @@ export class HostBridge {
     this.callbacks = callbacks
   }
 
+  /**
+   * Upstream 0.19+ branches avatar loads on this flag. DSH is never the
+   * standalone HTTP host, so the panel keeps using the MCP/resources path.
+   */
+  get isStandalone(): boolean {
+    return false
+  }
+
   get connectionState(): ConnectionState {
     return this.state
   }

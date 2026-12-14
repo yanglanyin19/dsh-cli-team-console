@@ -1,10 +1,10 @@
 {
-  "version": "0.15.0",
-  "builtAt": "2026-12-08T09:21:05.625Z",
-  "pluginVersion": "0.15.0",
-  "fingerprint": "a43a333292a38d56",
+  "version": "0.19.5",
+  "builtAt": "2026-12-14T04:50:28.895Z",
+  "pluginVersion": "0.19.5",
+  "fingerprint": "ff2a52d5d9a90622",
   "upstream": {
     "name": "cli-team-console",
-    "version": "0.15.0"
+    "version": "0.19.5"
   }
 }

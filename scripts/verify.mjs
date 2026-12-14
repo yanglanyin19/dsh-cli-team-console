@@ -31,9 +31,11 @@ async function expand(pattern) {
   if (!existsSync(directory)) return []
   const { readdir } = await import("node:fs/promises")
   const entries = await readdir(directory, { withFileTypes: true })
-  const suffix = path.basename(pattern).replace("*", "")
+  const star = path.basename(pattern).indexOf("*")
+  const prefix = star >= 0 ? path.basename(pattern).slice(0, star) : ""
+  const suffix = star >= 0 ? path.basename(pattern).slice(star + 1) : path.basename(pattern)
   return entries
-    .filter(entry => entry.isFile() && entry.name.endsWith(suffix))
+    .filter(entry => entry.isFile() && (star < 0 ? entry.name === path.basename(pattern) : entry.name.startsWith(prefix) && entry.name.endsWith(suffix)))
     .map(entry => path.join(path.dirname(pattern), entry.name))
 }
 
@@ -56,9 +58,9 @@ const dshRange = manifest.engines?.dsh
 check(typeof dshRange === "string" && dshRange.trim().length > 0, "package.json: engines.dsh is required")
 if (typeof dshRange === "string") {
   check(!dshRange.startsWith("workspace:"), "package.json: engines.dsh must not be a workspace: range")
-  // A prerelease lower bound keeps the running 0.2.3-alpha.x releases inside the
-  // range; `^0.2.3` alone would reject them.
-  check(/^\^?\d+\.\d+\.\d+-/.test(dshRange), `package.json: engines.dsh "${dshRange}" should name a prerelease lower bound, e.g. ^0.2.3-alpha.4`)
+  // A prerelease lower bound keeps the running 0.3.0-rc.x releases inside the
+  // range; `^0.3.0` alone would reject them.
+  check(/^\^?\d+\.\d+\.\d+-/.test(dshRange), `package.json: engines.dsh "${dshRange}" should name a prerelease lower bound, e.g. ^0.3.0-rc.1`)
 }
 check(typeof manifest.engines?.node === "string", "package.json: engines.node is required")
 check(typeof manifest.repository?.url === "string", "package.json: repository.url is required for npm metadata")
@@ -138,8 +140,17 @@ if (!clientSource) {
 }
 
 // ── vendored server and UI artifacts ────────────────────────────────────────
-for (const file of ["lib/server.mjs", "dist/app.html", "dist/app.js", "dist/app.css", "dist/build.json"]) {
+for (const file of ["lib/host.js", "lib/client.js", "lib/server.mjs", "dist/app.html", "dist/app.js", "dist/app.css", "dist/build.json"]) {
   check(existsSync(path.join(packageDir, file)), `${file} is missing; run npm run build`)
+}
+// Upstream 0.19.0 splits the server; every relative sibling it imports must ship.
+if (existsSync(path.join(packageDir, "lib/server.mjs"))) {
+  const { readFile: readServer } = await import("node:fs/promises")
+  const source = await readServer(path.join(packageDir, "lib/server.mjs"), "utf8")
+  for (const match of source.matchAll(/from\s*["']\.\/([^"']+)["']/g)) {
+    check(existsSync(path.join(packageDir, "lib", match[1])),
+      `lib/${match[1]} is missing: the vendored server imports it`)
+  }
 }
 
 // `dist/build.json` carries two version lines: the vendored server's own

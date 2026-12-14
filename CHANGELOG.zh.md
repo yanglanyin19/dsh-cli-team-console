@@ -4,6 +4,24 @@
 
 本包所有值得记录的变更都写在这里。本包版本独立于上游 `cli-team-console` 项目，每次发布所内嵌的上游版本一并列出。
 
+## 0.19.5 — 2026-12-14
+
+内嵌上游 `cli-team-console` **0.19.5**。目标 DeepSeek Harness **0.3.0-rc.1**。
+
+### 变更
+
+- **跟进上游 0.19.5。** 内嵌的 MCP server、控制台 UI、技能包与图标均从上游 0.19.5 重新构建。server 从 0.19.0 起启用 esbuild splitting，因此除 `lib/server.mjs` 外还携带哈希化的 `chunk-*.js`、`wsl-*.js`、`features-*.js`。仍只替换 `src/ui/bridge.ts`。
+- **桥接 `resources/read` 并声明 `roots`。** 上游 0.19+ 通过 MCP `resources/read` 读取自定义头像，并向客户端请求 workspace roots。插件的 MCP 客户端现在会应答这两者；HTTP 面板桥接也会转发 `resources/read`。
+- **DSH 0.3.0-rc.1。** `engines.dsh` 从 `^0.2.3-alpha.4` 调整为 `^0.3.0-rc.1`。0.3.0 起命名 webServer 路由默认需要认证，两条面板路由重新声明 `auth: 'anonymous'`；自定义 `x-cli-team-console` 请求头仍是 CSRF 栅栏。
+
+### 新增
+
+- 面向模型的工具跟随上游，仍通过 `config.tools` 扩展。默认仍是 11 个派发工具。App-only 工具（`team_task_retry`、`team_task_takeover`、`team_wsl_discover`、头像、安装/更新）依旧不桥接。
+
+### 文档
+
+- 中英 README 同步环境要求、tarball 文件名与产物体积。
+
 ## 0.15.0 — 2026-12-08
 
 内嵌上游 `cli-team-console` **0.15.0**。

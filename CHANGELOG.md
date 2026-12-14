@@ -6,6 +6,39 @@ All notable changes to this package are recorded here. This package versions
 independently of the upstream `cli-team-console` project; the upstream version
 each release bundles is listed alongside it.
 
+## 0.19.5 — 2026-12-14
+
+Bundles upstream `cli-team-console` **0.19.5**. Targets DeepSeek Harness
+**0.3.0-rc.1**.
+
+### Changed
+
+- **Tracks upstream 0.19.5.** The vendored MCP server, console UI, skill bundle
+  and icons were rebuilt from upstream 0.19.5. The server now ships as an
+  esbuild splitting bundle: `lib/server.mjs` plus its hashed `chunk-*.js`,
+  `wsl-*.js` and `features-*.js` siblings. Only `src/ui/bridge.ts` is still
+  substituted.
+- **Bridges `resources/read` and advertises `roots`.** Upstream 0.19+ reads
+  custom avatars through MCP `resources/read` and asks the client for workspace
+  roots. The plugin's MCP client now handles both; the HTTP panel bridge
+  forwards `resources/read` so the Chat tab's custom avatars load.
+- **DSH 0.3.0-rc.1.** `engines.dsh` moves from `^0.2.3-alpha.4` to
+  `^0.3.0-rc.1`. Named webServer routes now default to authenticated
+  admission, so both panel routes declare `auth: 'anonymous'` again; the
+  custom `x-cli-team-console` header remains the CSRF fence.
+
+### Added
+
+- Model-facing tools follow upstream and stay opt-in through `config.tools`.
+  The default set is unchanged at the eleven dispatch tools. App-only tools
+  (`team_task_retry`, `team_task_takeover`, `team_wsl_discover`, avatars,
+  install/update) remain unbridged.
+
+### Documentation
+
+- Refreshed the requirement line, tarball filename and artifact sizes in both
+  READMEs.
+
 ## 0.15.0 — 2026-12-08
 
 Bundles upstream `cli-team-console` **0.15.0**.

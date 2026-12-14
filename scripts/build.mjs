@@ -17,7 +17,7 @@
  */
 
 import { cp, mkdir, readFile, rm, stat, writeFile, copyFile } from "node:fs/promises"
-import { existsSync } from "node:fs"
+import { existsSync, readdirSync } from "node:fs"
 import { createHash } from "node:crypto"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -79,6 +79,19 @@ const ARTIFACTS = [
   path.join(dist, "app.html"),
 ]
 
+/** Copy every extra esbuild splitting chunk the vendored server imports. */
+async function copyServerChunks() {
+  const upstreamDist = path.join(upstream, "dist")
+  let copied = 0
+  for (const name of readdirSync(upstreamDist)) {
+    if (name === "server.mjs" || name === "server.js" || name === "app.js") continue
+    if (!name.endsWith(".js")) continue
+    await copyFile(path.join(upstreamDist, name), path.join(lib, name))
+    copied += 1
+  }
+  return copied
+}
+
 /**
  * Standalone checkout: the published files are committed, so there is nothing
  * to rebuild and no upstream sources to read. Verify the artifacts exist and
@@ -111,9 +124,24 @@ if (existsSync(buildManifestPath)) {
 await rm(dist, { recursive: true, force: true })
 await mkdir(dist, { recursive: true })
 await mkdir(lib, { recursive: true })
+// Drop hashed splitting chunks from a previous upstream build so a stale
+// `chunk-*.js` cannot linger after the hashes change.
+for (const name of readdirSync(lib)) {
+  if (name === "client.js" || name === "host.js") continue
+  if (name.endsWith(".js")) await rm(path.join(lib, name), { force: true })
+}
 
-// 1. Vendor the MCP server. It is self-contained ESM with no bare imports.
+// 1. Vendor the MCP server. Upstream 0.19.0 enables esbuild `splitting`, so
+// `server.mjs` imports hashed `chunk-*.js` siblings that must travel with it.
 await copyFile(path.join(upstream, "dist", "server.mjs"), path.join(lib, "server.mjs"))
+const chunkCount = await copyServerChunks()
+const vendoredServer = await readFile(path.join(lib, "server.mjs"), "utf8")
+for (const match of vendoredServer.matchAll(/from\s*["']\.\/([^"']+)["']/g)) {
+  const relative = match[1]
+  if (!existsSync(path.join(lib, relative))) {
+    throw new Error(`Vendored server imports ./${relative}, which was not copied from upstream dist/`)
+  }
+}
 
 // 2. Compile the console UI against the DSH bridge.
 // `esbuild` is a devDependency, imported here rather than at the top of the
@@ -159,7 +187,11 @@ if (existsSync(skillsSource)) {
 // would dirty the repository each time without recording anything new;
 // `fingerprint` is what makes that comparison possible.
 const fingerprint = createHash("sha256")
-for (const file of ["lib/server.mjs", "dist/app.js", "dist/app.css", "dist/app.html"]) {
+const chunkNames = readdirSync(lib)
+  .filter((name) => name.endsWith(".js") && name !== "client.js" && name !== "host.js")
+  .sort()
+  .map((name) => `lib/${name}`)
+for (const file of ["lib/server.mjs", ...chunkNames, "dist/app.js", "dist/app.css", "dist/app.html"]) {
   fingerprint.update(await readFile(path.join(packageDir, file)))
 }
 const contentHash = fingerprint.digest("hex").slice(0, 16)
@@ -185,3 +217,4 @@ console.log(`dsh-cli-team-console ${pluginVersion} built (vendored cli-team-cons
 console.log(`  dist/app.js      ${(appJs.size / 1024).toFixed(0)} KiB`)
 console.log(`  dist/app.css     ${appCss ? `${(appCss.size / 1024).toFixed(0)} KiB` : "missing"}`)
 console.log(`  lib/server.mjs   ${(server.size / 1024).toFixed(0)} KiB`)
+if (chunkCount > 0) console.log(`  lib/chunk-*.js   ${chunkCount} splitting chunk(s)`)

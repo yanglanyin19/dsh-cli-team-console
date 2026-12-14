@@ -43,6 +43,10 @@
 !lib/host.js
 !lib/client.js
 !lib/server.mjs
+# esbuild splitting chunks vendored beside the server (upstream 0.19.0+)
+!lib/chunk-*.js
+!lib/wsl-*.js
+!lib/features-*.js
 !dist/
 !dist/app.html
 !dist/app.css

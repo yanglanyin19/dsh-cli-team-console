@@ -17,7 +17,7 @@
 
 ## 环境要求
 
-- **DeepSeek Harness 0.2.3-alpha.4 或更新版本。** 本构建基于该版本的 Client slot 契约：面板注册进插件页的 `plugins.tab` 列表 slot。DSH 0.2.2 及更早版本用的是 `settings.plugins.tab`，因此本版本在那些版本上不会出现。
+- **DeepSeek Harness 0.3.0-rc.1 或更新版本。** 本构建基于该版本的 Client slot 契约（`plugins.tab`）与 webServer 准入（命名路由默认需要认证；面板路由声明 `anonymous`）。
 - 运行 Harness 的机器上需要 Node.js >= 22。
 - 本机至少安装一个受支持的编程 CLI（Claude Code、Codex、CodeBuddy、QwenCode、豆包 CLI、Kimi Code、Step Code、OpenCode、Antigravity 或 Qoder CLI）。
 
@@ -33,7 +33,7 @@ dsh plugin --profile <你的 profile> add dsh-cli-team-console
 
 ```sh
 npm pack
-dsh plugin --profile <你的 profile> add ./dsh-cli-team-console-0.15.0.tgz
+dsh plugin --profile <你的 profile> add ./dsh-cli-team-console-0.19.5.tgz
 ```
 
 ### 从本地目录安装
@@ -120,7 +120,7 @@ Agent 可以先用 `team_host_review_approval` 做一审：服务端先定级，
 
 ```sh
 npm install
-npm run build     # 读取 ../dist/server.mjs 与 ../src/ui，写出 lib/ 与 dist/
+npm run build     # 读取 ../dist/server.mjs 与 ../src/ui，写出 lib/ 与 dist/（含 splitting chunk）
 npm run verify    # 清单、导出、语言文件、图标与产物校验
 ```
 
@@ -132,7 +132,7 @@ npm run verify    # 清单、导出、语言文件、图标与产物校验
 
 | 输入 | 处理方式 |
 |---|---|
-| `dist/server.mjs`（MCP server） | 逐字节复制为 `lib/server.mjs` |
+| `dist/server.mjs`（MCP server） | 逐字节复制为 `lib/server.mjs`，连同其哈希化 splitting chunk |
 | `skills/**` | 原样复制 |
 | `assets/icons/**` | 原样复制 |
 | `src/ui/**` | 原样编译，**唯独** `src/ui/bridge.ts` 例外 |
@@ -142,13 +142,13 @@ npm run verify    # 清单、导出、语言文件、图标与产物校验
 
 ### 版本策略
 
-本包的版本**独立于**上游 `cli-team-console`。上游变动很少，插件侧的修复不应被迫等待一次上游发版。
+本包的版本号跟随所内嵌的上游 `cli-team-console` 发布：0.19.5 内嵌上游 0.19.5。插件侧修复若不需要上游改动，则在当前发布上递增补丁号，不必等待上游发版。
 
 `dist/build.json` 把两条版本线分开记录：`version` 是内嵌 server 的版本（MCP server 会读取它向宿主上报自身版本）；`pluginVersion` 是产出这些产物的本包版本。若 `pluginVersion` 与 `package.json` 不一致，`npm run verify` 会失败，因此升版本号后必须重新构建才能发布。
 
 ## 已知限制
 
-- **面板是内嵌文档，不是 React 重写。** 控制台是约 290 KiB 专门编写的 DOM 与 SVG 画布代码；面板内嵌这份已发布的文档，并在其外围报告连接状态。因此它在框内不继承 DSH 的主题令牌。文档跟随系统浅色/深色偏好与自身的界面设置。
+- **面板是内嵌文档，不是 React 重写。** 控制台是约 270 KiB 专门编写的 DOM 与 SVG 画布代码；面板内嵌这份已发布的文档，并在其外围报告连接状态。因此它在框内不继承 DSH 的主题令牌。文档跟随系统浅色/深色偏好与自身的界面设置。
 - **工具 schema 是转发的，不是翻译的。** 工具注册表支持的 JSON Schema 子集之外的键会在注册前被丢弃，因此若某个工具的输入 schema 依赖不受支持的关键字，其表单可能比 MCP server 声明的更窄。
 - **每个数据目录只有一个可写 server 进程。** 插件自行启动 MCP server。若第二个活跃进程指向同一 `dataDir`，它会通过 `writer.lock.json` 感知到前者并降级为只读，而不是争抢任务存储——因此它会拒绝派发，但仍能看到共享状态。
 - **模型发现只报告本机实际存在的东西。** 每个 provider 的模型列表来自该 CLI 自己的配置文件，以及（在支持的情况下）实时的 `--list-models` 命令。未安装的 CLI 没有可读取的模型；插件会显式标注这种情况（`notInstalled: true` 加一句「CLI 未安装」），而不是沿用上游那句读起来像发现功能坏了的「未在已知配置或缓存中发现模型」。安装并登录该 CLI 后其模型就会出现。

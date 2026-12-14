@@ -17,7 +17,7 @@ The main agent keeps the conversation. The plugin starts, supervises, and summar
 
 ## Requirements
 
-- **DeepSeek Harness 0.2.3-alpha.4 or newer.** This build targets that release's Client slot contract: the panel registers into the Plugins page's `plugins.tab` list slot. DSH 0.2.2 and earlier used `settings.plugins.tab` instead, so this version will not appear on those releases.
+- **DeepSeek Harness 0.3.0-rc.1 or newer.** This build targets that release's Client slot contract (`plugins.tab`) and webServer admission (named routes default to authenticated; the panel routes declare `anonymous`).
 - Node.js >= 22 on the machine that runs the Harness.
 - At least one supported coding CLI installed locally (Claude Code, Codex, CodeBuddy, QwenCode, Doubao CLI, Kimi Code, Step Code, OpenCode, Antigravity, or Qoder CLI).
 
@@ -33,7 +33,7 @@ dsh plugin --profile <your-profile> add dsh-cli-team-console
 
 ```sh
 npm pack
-dsh plugin --profile <your-profile> add ./dsh-cli-team-console-0.15.0.tgz
+dsh plugin --profile <your-profile> add ./dsh-cli-team-console-0.19.5.tgz
 ```
 
 ### From a local directory
@@ -116,7 +116,7 @@ The Chat tab also lists MCP servers found in the host's own configuration, read-
 
 ## Develop
 
-This package vendors a build of the upstream `cli-team-console` MCP server and compiles its UI against a DSH-specific host bridge.
+This package vendors a build of the upstream `cli-team-console` MCP server (including its esbuild splitting chunks) and compiles its UI against a DSH-specific host bridge.
 
 ```sh
 npm install
@@ -132,7 +132,7 @@ Upstream is adopted **as-is**, with exactly one module substituted, and only bec
 
 | Input | Treatment |
 |---|---|
-| `dist/server.mjs` (MCP server) | Copied byte-for-byte to `lib/server.mjs` |
+| `dist/server.mjs` (MCP server) | Copied byte-for-byte to `lib/server.mjs`, with its hashed splitting chunks copied beside it |
 | `skills/**` | Copied unchanged |
 | `assets/icons/**` | Copied unchanged |
 | `src/ui/**` | Compiled unchanged, **except** `src/ui/bridge.ts` |
@@ -142,13 +142,13 @@ Everything else in the console — task flow canvas, session panes, settings —
 
 ### Versioning
 
-This package versions **independently** of upstream `cli-team-console`. Upstream changes rarely, so a plugin-side fix must not require an upstream release.
+This package's release number follows the upstream `cli-team-console` release it bundles: 0.19.5 carries upstream 0.19.5. A plugin-side fix that needs no upstream change ships on its own patch number instead, so it never waits for an upstream release.
 
 `dist/build.json` keeps the two lines apart: `version` is the vendored server's version, which the MCP server reports to the host; `pluginVersion` is the release of this package that produced the artifacts. `npm run verify` fails if `pluginVersion` drifts from `package.json`, so a version bump must be rebuilt before it can be published.
 
 ## Known limitations
 
-- **The panel is a framed document, not a React re-implementation.** The console is ~290 KiB of purpose-built DOM and SVG canvas code; the panel embeds the shipped document and reports its connection state around it. It therefore does not inherit DSH theme tokens inside the frame. The document follows the system light/dark preference and its own appearance settings.
+- **The panel is a framed document, not a React re-implementation.** The console is ~270 KiB of purpose-built DOM and SVG canvas code; the panel embeds the shipped document and reports its connection state around it. It therefore does not inherit DSH theme tokens inside the frame. The document follows the system light/dark preference and its own appearance settings.
 - **Tool schemas are forwarded, not translated.** Keys outside the tool registry's supported JSON Schema subset are dropped before registration, so a tool whose input schema relies on an unsupported keyword may present a narrower form than the MCP server declares.
 - **One writable server process per data directory.** The plugin spawns the MCP server itself. A second live process pointed at the same `dataDir` detects the first through `writer.lock.json` and drops to read-only rather than contending for the task store, so it will refuse to dispatch but still shows the shared state.
 - **Model discovery reports what exists on this machine.** Each provider's model list comes from that CLI's own config files and, where supported, a live `--list-models` command. A CLI that is not installed has no models to read; the plugin labels that case explicitly (`notInstalled: true` plus a "CLI is not installed" detail) instead of the upstream "no models found in known config or cache", which read like a broken discovery. Install and sign in to the CLI to make its models appear.
