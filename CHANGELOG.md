@@ -2,9 +2,41 @@
 
 English | [中文](CHANGELOG.zh.md)
 
-All notable changes to this package are recorded here. This package versions
-independently of the upstream `cli-team-console` project; the upstream version
-each release bundles is listed alongside it.
+All notable changes to this package are recorded here. The release number
+follows the upstream `cli-team-console` release it bundles; the upstream version
+each release carries is listed alongside it.
+
+## 0.20.0 — 2026-12-14
+
+Bundles upstream `cli-team-console` **0.20.0**. Targets DeepSeek Harness
+**0.3.0-rc.1**.
+
+### Changed
+
+- **The panel is now the MCP server's own UI resource.** Upstream 0.20.0
+  enforces a per-process `sessionNonce` on the app-only write tools
+  (`team_approve`, `team_approve_batch`, `team_task_retry`,
+  `team_task_takeover`, `team_merge_apply`, `team_merge_undo`), and the nonce
+  reaches a host only inside the server-rendered UI document. The Host now
+  serves `ui://cli-team-console/dashboard.html` instead of inlining `dist/`
+  itself, so the panel carries the nonce; the local inlining remains as a
+  fallback. The DSH bridge reads the nonce meta and forwards
+  `_meta.sessionNonce` on every call, which the HTTP bridge passes through to
+  MCP `tools/call`.
+- **Tracks upstream 0.20.0.** The vendored MCP server, console UI, skill bundle
+  and icons were rebuilt from 0.20.0. The server is now a microkernel split
+  into 9 chunks; the UI gains worktree diff review and merge, playbooks and
+  the environment doctor. Only `src/ui/bridge.ts` is still substituted.
+- **No bridged tool changes.** The default stays at the eleven dispatch tools.
+  The new model-facing tools (`team_review_changes`, `team_merge_preview`,
+  `team_playbook_list`, `team_playbook_run`, `team_doctor`) stay available
+  through `config.tools`; `team_merge_apply` / `team_merge_undo` are app-only
+  and nonce-fenced, so they remain panel-driven on purpose.
+
+### Documentation
+
+- Both READMEs, both changelogs and `THIRD_PARTY_NOTICES.md` move to 0.20.0,
+  with refreshed artifact sizes.
 
 ## 0.19.5 — 2026-12-14
 

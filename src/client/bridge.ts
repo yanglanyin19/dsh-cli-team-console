@@ -261,7 +261,7 @@ export class HostBridge {
       const response = await fetch(endpoint(), {
         method: "POST",
         headers: { "content-type": "application/json", "x-cli-team-console": "1" },
-        body: JSON.stringify({ name, arguments: args }),
+        body: JSON.stringify({ name, arguments: args, ...this.requestMeta() }),
         signal: controller.signal,
         credentials: "same-origin",
       })
@@ -283,6 +283,18 @@ export class HostBridge {
     } finally {
       window.clearTimeout(timer)
     }
+  }
+
+  /**
+   * Upstream 0.20.0 embeds a per-process `sessionNonce` in the panel document
+   * and requires it on every app-only write (approve / retry / takeover / merge
+   * / undo). The document is served by the Host, so the value is read from its
+   * meta tag at call time and forwarded as `_meta.sessionNonce`.
+   */
+  private requestMeta(): { _meta?: { sessionNonce: string } } {
+    if (typeof document === "undefined") return {}
+    const nonce = document.querySelector('meta[name="cli-team-nonce"]')?.getAttribute("content")?.trim() ?? ""
+    return nonce ? { _meta: { sessionNonce: nonce } } : {}
   }
 }
 

@@ -2,7 +2,21 @@
 
 [English](CHANGELOG.md) | 中文
 
-本包所有值得记录的变更都写在这里。本包版本独立于上游 `cli-team-console` 项目，每次发布所内嵌的上游版本一并列出。
+本包所有值得记录的变更都写在这里。版本号跟随所内嵌的上游 `cli-team-console` 发布，每次发布所内嵌的上游版本一并列出。
+
+## 0.20.0 — 2026-12-14
+
+内嵌上游 `cli-team-console` **0.20.0**。目标 DeepSeek Harness **0.3.0-rc.1**。
+
+### 变更
+
+- **面板改为直接使用 MCP server 提供的 UI 资源。** 上游 0.20.0 给 app-only 写工具（`team_approve`、`team_approve_batch`、`team_task_retry`、`team_task_takeover`、`team_merge_apply`、`team_merge_undo`）加了运行期 `sessionNonce` 校验，而 nonce 只会随 server 渲染的 UI 文档下发。Host 现在直接服务 `ui://cli-team-console/dashboard.html`，不再自己内联 `dist/`，面板因此带上 nonce；本地内联保留为兜底。DSH 桥接从页面 meta 读出 nonce 并在每次调用时带 `_meta.sessionNonce`，HTTP 桥接原样透传给 MCP `tools/call`。
+- **跟进上游 0.20.0。** 内嵌的 MCP server、控制台 UI、技能包与图标均从 0.20.0 重新构建。server 拆为微内核并分出 9 个 chunk；UI 新增 worktree diff 审查与合并、playbooks 与 `team_doctor` 环境诊断。仍只替换 `src/ui/bridge.ts`。
+- **桥接工具集不变。** 默认仍是 11 个派发工具。新增的面向模型工具（`team_review_changes`、`team_merge_preview`、`team_playbook_list`、`team_playbook_run`、`team_doctor`）仍可通过 `config.tools` 自行开启；`team_merge_apply` / `team_merge_undo` 是 app-only 且有 nonce 栅栏，故意保持面板驱动。
+
+### 文档
+
+- 中英 README、中英 CHANGELOG 与 `THIRD_PARTY_NOTICES.md` 同步到 0.20.0，并更新产物体积。
 
 ## 0.19.5 — 2026-12-14
 

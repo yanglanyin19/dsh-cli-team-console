@@ -111,6 +111,23 @@ for (const pattern of manifest.files ?? []) {
   if (matches.length === 0) failures.push(`files entry "${pattern}" matches nothing`)
 }
 
+// ── the packed set covers everything the vendored server loads ──────────────
+// A link: install never filters by `files`, so a missing entry here breaks only
+// the published tarball: `lib/server.mjs` or one of its splitting chunks would
+// be left out and the installed plugin would fail to start.
+const packed = new Set()
+for (const pattern of manifest.files ?? []) {
+  for (const match of await expand(pattern)) packed.add(match.replace(/\\/g, "/"))
+}
+check(packed.has("lib/server.mjs"), 'files must cover "lib/server.mjs"')
+if (existsSync(path.join(packageDir, "lib/server.mjs"))) {
+  const serverSource = await readFile(path.join(packageDir, "lib/server.mjs"), "utf8")
+  for (const match of serverSource.matchAll(/from\s*["']\.\/([^"']+)["']/g)) {
+    const relative = `lib/${match[1]}`
+    check(packed.has(relative), `files must cover ${relative} (imported by lib/server.mjs)`)
+  }
+}
+
 // ── patch parses and names the package ──────────────────────────────────────
 const patchPath = path.join(packageDir, "cordis.patch.yml")
 if (!existsSync(patchPath)) {
