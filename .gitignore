@@ -43,10 +43,11 @@
 !lib/host.js
 !lib/client.js
 !lib/server.mjs
-# esbuild splitting chunks vendored beside the server (upstream 0.19.0+)
-!lib/chunk-*.js
-!lib/wsl-*.js
-!lib/features-*.js
+# Every esbuild splitting chunk vendored beside the server (upstream 0.19.0+).
+# The allow-list must be name-agnostic: upstream already emits chunk-*, wsl-*,
+# features-* and ui-*; an unlisted name is invisible to git but `files: lib/*.js`
+# would still pack it, shipping chunks that match no committed server.
+!lib/*.js
 !dist/
 !dist/app.html
 !dist/app.css
