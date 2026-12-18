@@ -4,6 +4,21 @@
 
 本包所有值得记录的变更都写在这里。版本号跟随所内嵌的上游 `cli-team-console` 发布，每次发布所内嵌的上游版本一并列出。
 
+## 0.22.1 — 2026-12-18
+
+内嵌上游 `cli-team-console` **0.22.1**。目标 DeepSeek Harness **0.3.0-rc.1**。
+
+### 变更
+
+- **跟进上游 0.22.1。** 内嵌的 MCP server、控制台 UI、技能包与图标均从上游 0.22.1 重新构建。server 是微内核 esbuild 产物，现拆为 35 个哈希化 chunk——`lib/server.mjs`（11 KiB）外加 `chunk-*`、`core-*`、`models-*`、`task-*`、`adapters-*` 等兄弟文件。仍只替换 `src/ui/bridge.ts`。
+- **DSH 桥接对齐 0.22 契约。** 上游 0.21/0.22 给桥接新增了事件驱动刷新信号（`onTeamChanged`）、standalone 终态会话（`sessionExpired` / `onSessionExpired`）与 `eventStreamHealthy`。DSH 桥接现按同一公开 API 实现：声明两个回调；`sessionExpired` 恒为 `false`（DSH 中的面板是随页面一起拆除的内嵌文档，不会空闲过期），`eventStreamHealthy` 恒为 `false`（DSH 不托管 SSE 通道，面板继续走 1s/4s 轮询兜底）；`callTool` 遇到 `isError` 结果时与上游一致抛出。
+- **上游 0.21/0.22 的能力进入面板。** 控制台新增纯文本 Token / 缓存 HUD（`cacheHitRate`，含 verified / partial / unreported 三态）、磁盘只读时的写保护、默认只提示的看门狗（写入信号快照并通过新的 app-only `team_watchdog_decision` 工具询问「继续等待 / 延长 / 终止」）、standalone 会话过期引导，以及按 `epoch` 校验的增量快照。以上均经同一 HTTP 桥接到达面板，均不改变面向模型的工具面。
+- **桥接工具不变。** 默认仍为十一个派发工具。`team_watchdog_decision`、`team_doctor` 与 playbook 工具仍可经 `config.tools` 或面板使用；app-only、带 nonce 校验的写操作依旧只由面板驱动。
+
+### 文档
+
+- 中英 README、中英 CHANGELOG 与 `THIRD_PARTY_NOTICES.md` 同步到 0.22.1，并更新产物体积（`dist/app.js` 292 → 333 KiB，`dist/app.css` 83 → 87 KiB，`lib/server.mjs` 273 → 11 KiB 外加 35 个 chunk）。
+
 ## 0.20.0 — 2026-12-14
 
 内嵌上游 `cli-team-console` **0.20.0**。目标 DeepSeek Harness **0.3.0-rc.1**。

@@ -33,7 +33,7 @@ dsh plugin --profile <你的 profile> add dsh-cli-team-console
 
 ```sh
 npm pack
-dsh plugin --profile <你的 profile> add ./dsh-cli-team-console-0.20.0.tgz
+dsh plugin --profile <你的 profile> add ./dsh-cli-team-console-0.22.1.tgz
 ```
 
 ### 从本地目录安装
@@ -142,13 +142,13 @@ npm run verify    # 清单、导出、语言文件、图标与产物校验
 
 ### 版本策略
 
-本包的版本号跟随所内嵌的上游 `cli-team-console` 发布：0.20.0 内嵌上游 0.20.0。插件侧修复若不需要上游改动，则在当前发布上递增补丁号，不必等待上游发版。
+本包的版本号跟随所内嵌的上游 `cli-team-console` 发布：0.22.1 内嵌上游 0.22.1。插件侧修复若不需要上游改动，则在当前发布上递增补丁号，不必等待上游发版。
 
 `dist/build.json` 把两条版本线分开记录：`version` 是内嵌 server 的版本（MCP server 会读取它向宿主上报自身版本）；`pluginVersion` 是产出这些产物的本包版本。若 `pluginVersion` 与 `package.json` 不一致，`npm run verify` 会失败，因此升版本号后必须重新构建才能发布。
 
 ## 已知限制
 
-- **面板是内嵌文档，不是 React 重写。** 控制台是约 290 KiB 专门编写的 DOM 与 SVG 画布代码；面板内嵌这份已发布的文档，并在其外围报告连接状态。因此它在框内不继承 DSH 的主题令牌。文档跟随系统浅色/深色偏好与自身的界面设置。
+- **面板是内嵌文档，不是 React 重写。** 控制台是约 333 KiB 专门编写的 DOM 与 SVG 画布代码；面板内嵌这份已发布的文档，并在其外围报告连接状态。因此它在框内不继承 DSH 的主题令牌。文档跟随系统浅色/深色偏好与自身的界面设置。
 - **工具 schema 是转发的，不是翻译的。** 工具注册表支持的 JSON Schema 子集之外的键会在注册前被丢弃，因此若某个工具的输入 schema 依赖不受支持的关键字，其表单可能比 MCP server 声明的更窄。
 - **每个数据目录只有一个可写 server 进程。** 插件自行启动 MCP server。若第二个活跃进程指向同一 `dataDir`，它会通过 `writer.lock.json` 感知到前者并降级为只读，而不是争抢任务存储——因此它会拒绝派发，但仍能看到共享状态。
 - **模型发现只报告本机实际存在的东西。** 每个 provider 的模型列表来自该 CLI 自己的配置文件，以及（在支持的情况下）实时的 `--list-models` 命令。未安装的 CLI 没有可读取的模型；插件会显式标注这种情况（`notInstalled: true` 加一句「CLI 未安装」），而不是沿用上游那句读起来像发现功能坏了的「未在已知配置或缓存中发现模型」。安装并登录该 CLI 后其模型就会出现。

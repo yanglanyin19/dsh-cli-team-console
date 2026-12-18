@@ -6,6 +6,44 @@ All notable changes to this package are recorded here. The release number
 follows the upstream `cli-team-console` release it bundles; the upstream version
 each release carries is listed alongside it.
 
+## 0.22.1 — 2026-12-18
+
+Bundles upstream `cli-team-console` **0.22.1**. Targets DeepSeek Harness
+**0.3.0-rc.1**.
+
+### Changed
+
+- **Tracks upstream 0.22.1.** The vendored MCP server, console UI, skill bundle
+  and icons were rebuilt from upstream 0.22.1. The server is a microkernel
+  esbuild bundle now split into 35 hashed chunks — `lib/server.mjs` (11 KiB)
+  plus its `chunk-*`, `core-*`, `models-*`, `task-*`, `adapters-*` and other
+  siblings. Only `src/ui/bridge.ts` is still substituted.
+- **DSH bridge raised to the 0.22 contract.** Upstream 0.21/0.22 extended the
+  bridge with an event-driven refresh signal (`onTeamChanged`), a terminal
+  standalone session state (`sessionExpired` / `onSessionExpired`) and
+  `eventStreamHealthy`. The DSH bridge now matches that public API: it declares
+  both callbacks, reports `sessionExpired: false` (a framed DSH panel is torn
+  down with the page and never idles out) and `eventStreamHealthy: false` (DSH
+  hosts no SSE channel, so the panel keeps its 1s/4s polling fallback), and
+  `callTool` now throws on an `isError` result exactly as upstream does.
+- **Upstream 0.21/0.22 features reach the panel.** The console gains a
+  plain-text token / cache HUD (`cacheHitRate`, with verified / partial /
+  unreported states), a disk read-only write guard, a notify-only watchdog that
+  logs a signal snapshot and asks "keep waiting / extend / terminate" through
+  the new app-only `team_watchdog_decision` tool, the standalone session-expiry
+  guide, and the incremental, `epoch`-checked snapshot path. All of these travel
+  over the same HTTP bridge and none changes the model-facing tool surface.
+- **No bridged tool changes.** The default stays at the eleven dispatch tools.
+  `team_watchdog_decision`, `team_doctor` and the playbook tools stay reachable
+  through `config.tools` or the panel; app-only, nonce-fenced writes remain
+  panel-driven on purpose.
+
+### Documentation
+
+- Both READMEs, both changelogs and `THIRD_PARTY_NOTICES.md` move to 0.22.1,
+  with refreshed artifact sizes (`dist/app.js` 292 → 333 KiB, `dist/app.css`
+  83 → 87 KiB, `lib/server.mjs` 273 → 11 KiB plus 35 chunks).
+
 ## 0.20.0 — 2026-12-14
 
 Bundles upstream `cli-team-console` **0.20.0**. Targets DeepSeek Harness

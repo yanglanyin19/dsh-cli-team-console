@@ -15,7 +15,7 @@ project, which is also GPL-3.0-only, so the whole package carries one licence:
 
 | File | Origin | Licence |
 |---|---|---|
-| `lib/server.mjs` and `lib/chunk-*.js`, `lib/wsl-*.js`, `lib/features-*.js` | Verbatim copy of the upstream project's built MCP server (esbuild splitting chunks included) | GPL-3.0-only |
+| `lib/server.mjs` and every `lib/*.js` splitting chunk (`chunk-*`, `core-*`, `models-*`, `task-*`, `adapters-*`, …) | Verbatim copy of the upstream project's built MCP server (esbuild splitting chunks included) | GPL-3.0-only |
 | `dist/app.js`, `dist/app.css`, `dist/app.html` | The upstream console UI, compiled against this package's DSH bridge | GPL-3.0-only |
 | `skills/cli-team/**` | Task skill bundles loaded by that server | GPL-3.0-only |
 | `dist/assets/icons/**` | Original SVG artwork authored for the upstream project | GPL-3.0-only |
@@ -33,9 +33,9 @@ GPL-3.0 requires that whoever receives these binaries can obtain the source they
 were built from.
 
 - Repository: <https://github.com/yanglanyin19/cli-team-console> (public)
-- Version of the bundled code: **cli-team-console 0.20.0**. The manifest at
+- Version of the bundled code: **cli-team-console 0.22.1**. The manifest at
   <https://github.com/yanglanyin19/cli-team-console/blob/main/package.json>
-  declares `"version": "0.20.0"` and `"license": "GPL-3.0-only"`.
+  declares `"version": "0.22.1"` and `"license": "GPL-3.0-only"`.
 - This package versions independently of the upstream project, so the two
   numbers can differ. `dist/build.json` records both: `version` is the vendored
   server's version (the server reports it to the host) and `pluginVersion` is

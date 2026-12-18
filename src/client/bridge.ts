@@ -9,7 +9,12 @@
  *
  * The build aliases `src/ui/bridge.js` to this file, so every upstream UI
  * module (`app.ts`, `model.ts`, `components/settings.ts`) keeps working
- * unchanged.
+ * unchanged. Upstream 0.21/0.22 extended the bridge with an event-driven
+ * refresh signal (`onTeamChanged`), a terminal standalone session state
+ * (`sessionExpired` / `onSessionExpired`) and `eventStreamHealthy`. DSH hosts
+ * no SSE channel and no idle standalone session, so this file keeps the API
+ * shape for parity but reports the DSH truth: no stream, never expired, and
+ * the panel refreshes by polling.
  */
 
 import { asNumber, asString, isRecord } from "./dom.js"
@@ -46,6 +51,14 @@ export interface BridgeCallbacks {
   onHostContext?: (context: HostContext) => void
   onToolResult?: (result: unknown) => void
   onToolCancelled?: (params: unknown) => void
+  /**
+   * Upstream pushes a revision when the server-side team changed. DSH has no
+   * such push channel, so this shim never fires it; the panel detects changes
+   * by polling. Declared so the upstream callbacks object still matches.
+   */
+  onTeamChanged?: (revision: number) => void
+  /** Standalone idle session expired. DSH has no standalone session to expire. */
+  onSessionExpired?: (detail?: string) => void
   onTeardown?: () => void
 }
 
@@ -86,7 +99,7 @@ export class HostBridge {
   private initialized = false
   private state: ConnectionState = "connecting"
   private hostInfo: HostInfo = {}
-  private capabilities: HostCapabilities = { serverTools: {}, openLinks: true }
+  private capabilities: HostCapabilities = { serverTools: {}, openLinks: true, downloadFile: true }
   private context: HostContext = {}
   private stateDetail = ""
 
@@ -132,6 +145,24 @@ export class HostBridge {
 
   get isConnected(): boolean {
     return this.initialized && !this.disposed
+  }
+
+  /**
+   * DSH has no terminal standalone session: the panel is a framed document in
+   * the Harness page and is torn down with it. Always false, so upstream's
+   * "session expired" overlay never shows and polling keeps running.
+   */
+  get sessionExpired(): boolean {
+    return false
+  }
+
+  /**
+   * DSH does not host the standalone SSE channel. Reporting the stream as
+   * unhealthy keeps upstream's event-driven fast path off and falls back to the
+   * 1s/4s poll the panel already implements.
+   */
+  get eventStreamHealthy(): boolean {
+    return false
   }
 
   hasCapability(name: string): boolean {
@@ -200,7 +231,12 @@ export class HostBridge {
     mode: "read" | "write" = "read",
   ): Promise<T> {
     const timeoutMs = mode === "write" ? WRITE_TIMEOUT_MS : READ_TIMEOUT_MS
-    return this.invoke<T>(name, args, timeoutMs, `tools/call ${name}`)
+    const result = await this.invoke<T>(name, args, timeoutMs, `tools/call ${name}`)
+    // Upstream 0.22 throws on an `isError` result so callers that do not
+    // re-inspect it still surface the failure. Keep the same contract.
+    const toolError = extractCallToolError(result)
+    if (toolError) throw new BridgeError(toolError, "tool_error", false, result)
+    return result
   }
 
   async openLink(url: string): Promise<boolean> {
@@ -227,7 +263,7 @@ export class HostBridge {
     }
   }
 
-  notify(): void {
+  notify(_method?: string, _params?: unknown): void {
     /* Notifications have no DSH counterpart; the panel polls instead. */
   }
 
