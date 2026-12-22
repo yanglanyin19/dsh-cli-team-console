@@ -33,7 +33,7 @@ dsh plugin --profile <你的 profile> add dsh-cli-team-console
 
 ```sh
 npm pack
-dsh plugin --profile <你的 profile> add ./dsh-cli-team-console-0.22.1.tgz
+dsh plugin --profile <你的 profile> add ./dsh-cli-team-console-0.24.0.tgz
 ```
 
 ### 从本地目录安装
@@ -72,6 +72,8 @@ dsh plugin --profile <你的 profile> add <本包的绝对路径>
 `team_snapshot`、`team_task_detail`、`team_delegate`、`team_wait`、`team_send`、`team_cancel`、`team_host_review_approval`、`team_provider_models`、`team_skill_catalog`、`team_provider_probe`、`team_provider_check_updates`。
 
 完整目录仍可在面板内访问。若把所有工具都桥接过去，每个请求都会背上庞大的 schema 前缀，而这些操作面板已经覆盖；因此默认只桥接 Agent 真正会驱动的派发流程，需要更多时用 `tools` 键扩展。
+
+上游 0.23 已将 `team_provider_check_updates` 标记为弃用，推荐改用 `team_provider_probe(checkUpdate: true)`。两者都保持桥接：面板已经使用 `team_provider_probe`，旧名字保留用于兼容。
 
 `team_approve` 与 `team_approve_batch` **默认不桥接**，这是刻意的。上游把二者标为 app-only，并在服务端把 `actor` 固定为 `"user"`，因为它们回放的是用户已经在控制台做出的决定。桥接其中任何一个，都等于把用户的权限交给模型，让它清空自己的审批队列——这正是上游高危栅栏要拦住的越权。`team_host_review_approval` 才是模型在这一侧的职责：它可以放行工作区内的低风险操作、可以驳回任何请求，但对高危请求服务端拒绝宿主的 `allow`，强制转交给你。
 
@@ -142,13 +144,13 @@ npm run verify    # 清单、导出、语言文件、图标与产物校验
 
 ### 版本策略
 
-本包的版本号跟随所内嵌的上游 `cli-team-console` 发布：0.22.1 内嵌上游 0.22.1。插件侧修复若不需要上游改动，则在当前发布上递增补丁号，不必等待上游发版。
+本包的版本号跟随所内嵌的上游 `cli-team-console` 发布：0.24.0 内嵌上游 0.24.0。插件侧修复若不需要上游改动，则在当前发布上递增补丁号，不必等待上游发版。
 
 `dist/build.json` 把两条版本线分开记录：`version` 是内嵌 server 的版本（MCP server 会读取它向宿主上报自身版本）；`pluginVersion` 是产出这些产物的本包版本。若 `pluginVersion` 与 `package.json` 不一致，`npm run verify` 会失败，因此升版本号后必须重新构建才能发布。
 
 ## 已知限制
 
-- **面板是内嵌文档，不是 React 重写。** 控制台是约 333 KiB 专门编写的 DOM 与 SVG 画布代码；面板内嵌这份已发布的文档，并在其外围报告连接状态。因此它在框内不继承 DSH 的主题令牌。文档跟随系统浅色/深色偏好与自身的界面设置。
+- **面板是内嵌文档，不是 React 重写。** 控制台是约 374 KiB 专门编写的 DOM 与 SVG 画布代码；面板内嵌这份已发布的文档，并在其外围报告连接状态。因此它在框内不继承 DSH 的主题令牌。文档跟随系统浅色/深色偏好与自身的界面设置。
 - **工具 schema 是转发的，不是翻译的。** 工具注册表支持的 JSON Schema 子集之外的键会在注册前被丢弃，因此若某个工具的输入 schema 依赖不受支持的关键字，其表单可能比 MCP server 声明的更窄。
 - **每个数据目录只有一个可写 server 进程。** 插件自行启动 MCP server。若第二个活跃进程指向同一 `dataDir`，它会通过 `writer.lock.json` 感知到前者并降级为只读，而不是争抢任务存储——因此它会拒绝派发，但仍能看到共享状态。
 - **模型发现只报告本机实际存在的东西。** 每个 provider 的模型列表来自该 CLI 自己的配置文件，以及（在支持的情况下）实时的 `--list-models` 命令。未安装的 CLI 没有可读取的模型；插件会显式标注这种情况（`notInstalled: true` 加一句「CLI 未安装」），而不是沿用上游那句读起来像发现功能坏了的「未在已知配置或缓存中发现模型」。安装并登录该 CLI 后其模型就会出现。

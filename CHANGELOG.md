@@ -6,6 +6,46 @@ All notable changes to this package are recorded here. The release number
 follows the upstream `cli-team-console` release it bundles; the upstream version
 each release carries is listed alongside it.
 
+## 0.24.0 — 2026-12-22
+
+Bundles upstream `cli-team-console` **0.24.0**. Targets DeepSeek Harness
+**0.3.0-rc.1**.
+
+### Changed
+
+- **Tracks upstream 0.24.0 (0.23.0 + 0.24.0).** The vendored MCP server,
+  console UI, skill bundle and icons were rebuilt from upstream 0.24.0. The
+  server stays a 35-chunk microkernel bundle (`lib/server.mjs` 12 KiB); the UI
+  grows to `dist/app.js` 374 KiB and `dist/app.css` 103 KiB. Only
+  `src/ui/bridge.ts` is still substituted.
+- **DSH bridge raised to the 0.24 contract.** The shim now exports
+  `configFailureLabel` (imported by the new settings / command-palette UI),
+  reads the runtime nonce from `globalThis.__CLI_TEAM_NONCE__` with the meta tag
+  as fallback, and mirrors upstream's single `_appNonce` retry when a host
+  strips `_meta` from an app-only write. DSH's own bridge forwards `_meta`
+  intact, so the primary path is unchanged; `sessionExpired` and
+  `eventStreamHealthy` keep their DSH values (never expired, no SSE → polling).
+- **Upstream 0.23/0.24 features reach the panel.** Unified master-detail
+  settings hub, four material themes, `Ctrl/Cmd+K` command palette, sanitised
+  session/run export, event filtering, foldable per-file diffs with a context
+  watermark, takeover relay preview bound to `contextDigest`, session-isolated
+  snapshot bodies with `crossSessionSlots`, plain-language receipt strips,
+  audit-log rotation and store/perf decoupling. Upstream also fixed the CLI
+  update chain: self-updating CLIs no longer get their own name passed as a
+  prompt, update checks go through `team_provider_probe(checkUpdate=true)`, and
+  npm retries once without an invalid userconfig header.
+- **No bridged tool changes.** The default stays at the eleven dispatch tools.
+  `team_provider_check_updates` remains bridged for compatibility although
+  upstream marks it deprecated in favour of `team_provider_probe(checkUpdate=true)`;
+  both are in the default set. App-only writes (`team_provider_update`,
+  `team_provider_install`, approvals, takeover, merge, chat close) stay
+  panel-driven and nonce-fenced.
+
+### Documentation
+
+- Both READMEs, both changelogs and `THIRD_PARTY_NOTICES.md` move to 0.24.0,
+  with refreshed artifact sizes and a note on the deprecated update-check tool.
+
 ## 0.22.1 — 2026-12-18
 
 Bundles upstream `cli-team-console` **0.22.1**. Targets DeepSeek Harness

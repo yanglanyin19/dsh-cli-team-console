@@ -33,7 +33,7 @@ dsh plugin --profile <your-profile> add dsh-cli-team-console
 
 ```sh
 npm pack
-dsh plugin --profile <your-profile> add ./dsh-cli-team-console-0.22.1.tgz
+dsh plugin --profile <your-profile> add ./dsh-cli-team-console-0.24.0.tgz
 ```
 
 ### From a local directory
@@ -72,6 +72,8 @@ The row accepts these keys under `config` in `cordis.patch.yml`; every one is op
 `team_snapshot`, `team_task_detail`, `team_delegate`, `team_wait`, `team_send`, `team_cancel`, `team_host_review_approval`, `team_provider_models`, `team_skill_catalog`, `team_provider_probe`, `team_provider_check_updates`.
 
 The full catalog stays reachable from the panel. Bridging every tool would put a large schema prefix on every request for operations the panel already covers, so the default is the dispatch workflow an agent actually drives; extend it with the `tools` key when you need more.
+
+Upstream 0.23 marks `team_provider_check_updates` deprecated in favour of `team_provider_probe(checkUpdate: true)`. Both stay bridged: the panel already uses `team_provider_probe`, and the old name remains available for compatibility.
 
 `team_approve` and `team_approve_batch` are **not** bridged by default, and that is deliberate. Upstream marks both as app-only and pins `actor: "user"` on them, because they replay a decision the user already made in the console. Bridging either would hand the model the user's authority and let it clear its own approval queue — the exact escalation upstream's high-risk fence exists to prevent. `team_host_review_approval` is the model's side of that fence: it may allow low-risk in-workspace work and deny anything, but the server refuses a host `allow` on a high-risk request and forces it to you.
 
@@ -142,13 +144,13 @@ Everything else in the console — task flow canvas, session panes, settings —
 
 ### Versioning
 
-This package's release number follows the upstream `cli-team-console` release it bundles: 0.22.1 carries upstream 0.22.1. A plugin-side fix that needs no upstream change ships on its own patch number instead, so it never waits for an upstream release.
+This package's release number follows the upstream `cli-team-console` release it bundles: 0.24.0 carries upstream 0.24.0. A plugin-side fix that needs no upstream change ships on its own patch number instead, so it never waits for an upstream release.
 
 `dist/build.json` keeps the two lines apart: `version` is the vendored server's version, which the MCP server reports to the host; `pluginVersion` is the release of this package that produced the artifacts. `npm run verify` fails if `pluginVersion` drifts from `package.json`, so a version bump must be rebuilt before it can be published.
 
 ## Known limitations
 
-- **The panel is a framed document, not a React re-implementation.** The console is ~333 KiB of purpose-built DOM and SVG canvas code; the panel embeds the shipped document and reports its connection state around it. It therefore does not inherit DSH theme tokens inside the frame. The document follows the system light/dark preference and its own appearance settings.
+- **The panel is a framed document, not a React re-implementation.** The console is ~374 KiB of purpose-built DOM and SVG canvas code; the panel embeds the shipped document and reports its connection state around it. It therefore does not inherit DSH theme tokens inside the frame. The document follows the system light/dark preference and its own appearance settings.
 - **Tool schemas are forwarded, not translated.** Keys outside the tool registry's supported JSON Schema subset are dropped before registration, so a tool whose input schema relies on an unsupported keyword may present a narrower form than the MCP server declares.
 - **One writable server process per data directory.** The plugin spawns the MCP server itself. A second live process pointed at the same `dataDir` detects the first through `writer.lock.json` and drops to read-only rather than contending for the task store, so it will refuse to dispatch but still shows the shared state.
 - **Model discovery reports what exists on this machine.** Each provider's model list comes from that CLI's own config files and, where supported, a live `--list-models` command. A CLI that is not installed has no models to read; the plugin labels that case explicitly (`notInstalled: true` plus a "CLI is not installed" detail) instead of the upstream "no models found in known config or cache", which read like a broken discovery. Install and sign in to the CLI to make its models appear.

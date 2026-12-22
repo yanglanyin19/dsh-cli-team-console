@@ -4,6 +4,21 @@
 
 本包所有值得记录的变更都写在这里。版本号跟随所内嵌的上游 `cli-team-console` 发布，每次发布所内嵌的上游版本一并列出。
 
+## 0.24.0 — 2026-12-22
+
+内嵌上游 `cli-team-console` **0.24.0**。目标 DeepSeek Harness **0.3.0-rc.1**。
+
+### 变更
+
+- **跟进上游 0.24.0（0.23.0 + 0.24.0）。** 内嵌的 MCP server、控制台 UI、技能包与图标均从上游 0.24.0 重新构建。server 仍是 35 个 chunk 的微内核产物（`lib/server.mjs` 12 KiB）；UI 增至 `dist/app.js` 374 KiB、`dist/app.css` 103 KiB。仍只替换 `src/ui/bridge.ts`。
+- **DSH 桥接对齐 0.24 契约。** 桥接新增导出 `configFailureLabel`（新版设置页 / 命令面板 UI 会引用），运行期 nonce 优先读 `globalThis.__CLI_TEAM_NONCE__`、回退 meta 标签，并照上游在宿主剥离 `_meta` 时对 app-only 写操作以 `_appNonce` 参数重试一次。DSH 自己的桥接会原样透传 `_meta`，主路径不变；`sessionExpired` 与 `eventStreamHealthy` 保持 DSH 取值（永不过期、无 SSE 走轮询）。
+- **上游 0.23/0.24 能力进入面板。** 统一 Master-Detail 设置中心、四套材质主题、`Ctrl/Cmd+K` 命令面板、脱敏会话/Run 导出、事件过滤、按文件折叠 Diff 与上下文水位条、绑定 `contextDigest` 的接盘接力预览、带 `crossSessionSlots` 的会话隔离快照、白话回执条、审计日志轮转与存储/性能解耦。上游同时修复了 CLI 更新链路：自更新 CLI 不再把自身命令名当提示词传入、更新检查改走 `team_provider_probe(checkUpdate=true)`、npm 命中非法 userconfig 头时自动重试一次。
+- **桥接工具不变。** 默认仍为十一个派发工具。`team_provider_check_updates` 虽被上游标记弃用（推荐 `team_provider_probe(checkUpdate=true)`），仍保留桥接以兼容；两者都在默认集合内。app-only 写操作（`team_provider_update`、`team_provider_install`、审批、接盘、合并、关闭对话）依旧只由面板驱动并受 nonce 校验保护。
+
+### 文档
+
+- 中英 README、中英 CHANGELOG 与 `THIRD_PARTY_NOTICES.md` 同步到 0.24.0，并更新产物体积与弃用工具说明。
+
 ## 0.22.1 — 2026-12-18
 
 内嵌上游 `cli-team-console` **0.22.1**。目标 DeepSeek Harness **0.3.0-rc.1**。

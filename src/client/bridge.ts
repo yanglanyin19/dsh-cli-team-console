@@ -15,6 +15,12 @@
  * no SSE channel and no idle standalone session, so this file keeps the API
  * shape for parity but reports the DSH truth: no stream, never expired, and
  * the panel refreshes by polling.
+ *
+ * Upstream 0.24 reads the runtime nonce from `globalThis.__CLI_TEAM_NONCE__`
+ * (falling back to the meta tag) and retries an app-only write once with
+ * `_appNonce` in the arguments if a host stripped `_meta`. DSH's own bridge
+ * forwards `_meta` intact, so the primary path is unchanged; the fallback is
+ * kept for parity and in case the frame's meta is ever sanitised.
  */
 
 import { asNumber, asString, isRecord } from "./dom.js"
@@ -84,6 +90,14 @@ export class BridgeError extends Error {
 const API_ROUTE = "/cli-team-console/api"
 const READ_TIMEOUT_MS = 30_000
 const WRITE_TIMEOUT_MS = 120_000
+/**
+ * Upstream's panel checks every installed CLI for updates through
+ * `team_provider_probe({ checkUpdate: true })` as a read call. A cold run
+ * across ten CLIs already takes ~23s locally and can exceed the default read
+ * budget on a slow network, so give that one probe a longer bridge timeout
+ * (the host's MCP call budget is 120s).
+ */
+const UPDATE_CHECK_TIMEOUT_MS = 90_000
 
 /**
  * Resolve the plugin's bridge endpoint against the document origin so the
@@ -93,8 +107,27 @@ function endpoint(): string {
   return new URL(API_ROUTE, window.location.origin).toString()
 }
 
+/**
+ * Runtime nonce injected by the server's rendered document. Upstream 0.24
+ * puts it on `globalThis` as well as in the meta tag because some hosts strip
+ * `<meta>`; read the global first, then the meta tag.
+ */
+function readRuntimeNonce(): string {
+  const fromGlobal = (globalThis as { __CLI_TEAM_NONCE__?: unknown }).__CLI_TEAM_NONCE__
+  if (typeof fromGlobal === "string" && fromGlobal.trim()) return fromGlobal.trim()
+  if (typeof document !== "undefined") {
+    return document.querySelector('meta[name="cli-team-nonce"]')?.getAttribute("content")?.trim() ?? ""
+  }
+  return ""
+}
+
 export class HostBridge {
   private readonly callbacks: BridgeCallbacks
+  /**
+   * app-only write tools that had to fall back to the `_appNonce` argument
+   * after the server reported a missing runtime nonce.
+   */
+  private readonly argNonceTools = new Set<string>()
   private disposed = false
   private initialized = false
   private state: ConnectionState = "connecting"
@@ -230,13 +263,44 @@ export class HostBridge {
     args: Record<string, unknown> = {},
     mode: "read" | "write" = "read",
   ): Promise<T> {
-    const timeoutMs = mode === "write" ? WRITE_TIMEOUT_MS : READ_TIMEOUT_MS
-    const result = await this.invoke<T>(name, args, timeoutMs, `tools/call ${name}`)
-    // Upstream 0.22 throws on an `isError` result so callers that do not
-    // re-inspect it still surface the failure. Keep the same contract.
-    const toolError = extractCallToolError(result)
-    if (toolError) throw new BridgeError(toolError, "tool_error", false, result)
-    return result
+    const timeoutMs = mode === "write"
+      ? WRITE_TIMEOUT_MS
+      : name === "team_provider_probe" && args.checkUpdate === true
+        ? UPDATE_CHECK_TIMEOUT_MS
+        : READ_TIMEOUT_MS
+    const nonce = readRuntimeNonce()
+    const send = async (useArgFallback: boolean): Promise<T> => {
+      const payloadArgs = useArgFallback && nonce ? { ...args, _appNonce: nonce } : args
+      const meta = !useArgFallback && nonce ? { _meta: { sessionNonce: nonce } } : null
+      const result = await this.invoke<T>(name, payloadArgs, timeoutMs, `tools/call ${name}`, meta)
+      // Upstream 0.22 throws on an `isError` result so callers that do not
+      // re-inspect it still surface the failure. Keep the same contract.
+      const toolError = extractCallToolError(result)
+      if (toolError) throw new BridgeError(toolError, "tool_error", false, result)
+      return result
+    }
+    const useArg = mode === "write" && !this.isStandalone && this.argNonceTools.has(name) && Boolean(nonce)
+    try {
+      return await send(useArg)
+    } catch (error) {
+      // Some MCP Apps hosts strip custom `_meta` from iframe tool calls. Retry
+      // once with `_appNonce` only when the server explicitly reported a
+      // missing runtime nonce (not a wrong value, not a timeout, zero side
+      // effects).
+      if (
+        !useArg &&
+        mode === "write" &&
+        !this.isStandalone &&
+        Boolean(nonce) &&
+        error instanceof BridgeError &&
+        error.code === "tool_error" &&
+        /需要有效的运行期 sessionNonce/.test(error.message)
+      ) {
+        this.argNonceTools.add(name)
+        return await send(true)
+      }
+      throw error
+    }
   }
 
   async openLink(url: string): Promise<boolean> {
@@ -290,14 +354,20 @@ export class HostBridge {
     if (changed) this.callbacks.onConnection?.(state, detail)
   }
 
-  private async invoke<T>(name: string, args: Record<string, unknown>, timeoutMs: number, label: string): Promise<T> {
+  private async invoke<T>(
+    name: string,
+    args: Record<string, unknown>,
+    timeoutMs: number,
+    label: string,
+    meta: { _meta?: { sessionNonce: string } } | null = this.requestMeta(),
+  ): Promise<T> {
     const controller = new AbortController()
     const timer = window.setTimeout(() => controller.abort(), timeoutMs)
     try {
       const response = await fetch(endpoint(), {
         method: "POST",
         headers: { "content-type": "application/json", "x-cli-team-console": "1" },
-        body: JSON.stringify({ name, arguments: args, ...this.requestMeta() }),
+        body: JSON.stringify({ name, arguments: args, ...(meta ?? {}) }),
         signal: controller.signal,
         credentials: "same-origin",
       })
@@ -328,8 +398,7 @@ export class HostBridge {
    * meta tag at call time and forwarded as `_meta.sessionNonce`.
    */
   private requestMeta(): { _meta?: { sessionNonce: string } } {
-    if (typeof document === "undefined") return {}
-    const nonce = document.querySelector('meta[name="cli-team-nonce"]')?.getAttribute("content")?.trim() ?? ""
+    const nonce = readRuntimeNonce()
     return nonce ? { _meta: { sessionNonce: nonce } } : {}
   }
 }
@@ -380,6 +449,18 @@ export function errorText(error: unknown): string {
 
 export function errorIsTimeout(error: unknown): boolean {
   return error instanceof BridgeError && error.timeout
+}
+
+/** Turn a "saved successfully" label (e.g. 「模型设置已保存」) into a natural failure title. */
+export function configFailureLabel(label: string): string {
+  if (label === "已自动保存") return "自动保存失败"
+  if (label.endsWith("已保存")) return `${label.slice(0, -3)}保存失败`
+  if (label.endsWith("已开启")) return `${label.slice(0, -3)}开启失败`
+  if (label.endsWith("已关闭")) return `${label.slice(0, -3)}关闭失败`
+  if (label.includes("已切换为")) return `${label.replace("已切换为", "切换为")}失败`
+  if (label.includes("已恢复")) return `${label.replace("已恢复", "恢复")}失败`
+  if (label.startsWith("已")) return `${label.slice(1)}失败`
+  return `${label}失败`
 }
 
 export function resultRevision(result: unknown): number {
